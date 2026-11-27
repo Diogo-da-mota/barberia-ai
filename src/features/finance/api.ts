@@ -141,6 +141,19 @@ export async function fetchCommissions(shopId: string): Promise<CommissionRow[]>
   return data as unknown as CommissionRow[]
 }
 
+/** Totais por profissional somados no banco com TODAS as comissões e repasses (F20, `commission_totals`, 0062).
+ *  disponível = liberado pelo pagamento confirmado e ainda não repassado; aguardando = prevista que depende de pagamento.
+ *  A função limita o barbeiro ao próprio card. */
+export type CommissionTotals = { id: string; nome: string; avatar: string | null; disponivel: number; aguardando: number; repassado: number; repasses: number }
+export async function fetchCommissionTotals(shopId: string): Promise<CommissionTotals[]> {
+  const { data, error } = await supabase.rpc("commission_totals", { p_barbershop_id: shopId })
+  if (error) throw error
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    id: String(r.professional_id), nome: String(r.nome ?? "Profissional"), avatar: (r.avatar_path as string | null) ?? null,
+    disponivel: num(r.disponivel_centavos), aguardando: num(r.aguardando_centavos), repassado: num(r.repassado_centavos), repasses: num(r.repasses),
+  }))
+}
+
 export async function fetchPayouts(shopId: string): Promise<PayoutRow[]> {
   const { data, error } = await supabase
     .from("payouts")

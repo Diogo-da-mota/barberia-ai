@@ -61,7 +61,7 @@ export function expenseTotals(entries: (ExpenseLike & { recurrence_id?: string |
 }
 
 export function formatCommissionStatus(status: CommissionStatus): string {
-  return { provisionada: "A repassar", liquidada: "Repassada", cancelada: "Cancelada" }[status]
+  return { provisionada: "Prevista", liquidada: "Repassada", cancelada: "Cancelada" }[status]
 }
 
 /** "60", "60,5", "1.250,00" ou "R$ 25,90" viram centavos inteiros. Zero, negativo ou fração de centavo: null. */
@@ -90,7 +90,7 @@ export function describeRule(tipo: RuleKind, valor: number): string {
 const MESSAGES: Record<string, string> = {
   overpayment: "O valor é maior que o valor ainda a receber deste atendimento.",
   over_refund: "O estorno é maior que o valor recebido neste pagamento.",
-  commission_settled: "O repasse da comissão deste atendimento já foi feito; o estorno exige ajuste manual.",
+  commission_settled: "A comissão deste atendimento já foi repassada, no todo ou em parte, e este estorno deixaria o repasse acima do que foi recebido. Faça o ajuste manualmente.",
   nothing_to_pay: "Não há comissões a repassar para este profissional.",
   booking_not_payable: "Só reservas confirmadas ou concluídas recebem pagamento.",
   has_payments: "Esta reserva tem pagamento registrado. Estorne (se confirmado) ou descarte (se a confirmar) antes de cancelar.",

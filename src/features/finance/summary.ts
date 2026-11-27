@@ -1,5 +1,5 @@
 import { addDays, localDate } from "@/features/booking/domain"
-import type { CommissionRow, ExpenseRow, PaymentDetail, PayoutRow, RefundDetail } from "./api"
+import type { ExpenseRow, PaymentDetail, PayoutRow, RefundDetail } from "./api"
 
 /** Só leitura e agrupamento de dados que já existem. Nenhuma regra financeira nova: Recebido, Custos e Resultado vêm de `finance_report`. */
 
@@ -128,17 +128,3 @@ export function revenueByService(payments: PaymentDetail[]): Share[] {
   return sumByKey(payments.map((p) => ({ key: p.bookings?.servico_nome ?? "Sem serviço", cents: p.valor_centavos })))
 }
 
-export type ProfessionalTotals = { id: string; nome: string; avatar: string | null | undefined; pendente: number; repassado: number }
-
-/** Comissões (menos as canceladas) somadas por profissional: a repassar e já repassado. */
-export function commissionsByProfessional(commissions: CommissionRow[]): ProfessionalTotals[] {
-  const map = new Map<string, ProfessionalTotals>()
-  for (const c of commissions) {
-    if (c.status === "cancelada") continue
-    const cur = map.get(c.professional_id) ?? { id: c.professional_id, nome: c.professionals?.nome ?? "Profissional", avatar: c.professionals?.avatar_path, pendente: 0, repassado: 0 }
-    if (c.status === "provisionada") cur.pendente += c.valor_centavos
-    else cur.repassado += c.valor_centavos
-    map.set(c.professional_id, cur)
-  }
-  return [...map.values()].sort((a, b) => b.pendente - a.pendente || a.nome.localeCompare(b.nome, "pt-BR"))
-}

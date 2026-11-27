@@ -13,7 +13,7 @@ import { ExpensesTab } from "../components/ExpensesTab"
 import { Loading, Metric, QueryError, Section } from "../components/FinanceUI"
 import { PaymentsTab } from "../components/PaymentsTab"
 import { SummaryTab } from "../components/SummaryTab"
-import { fetchCommissions, fetchPayouts } from "../api"
+import { fetchCommissionTotals, fetchCommissions } from "../api"
 import { monthRange, rangeOfMonth } from "../domain"
 
 export function Finance() {
@@ -39,18 +39,20 @@ const FINANCE_TAB_IDS = FINANCE_TABS.map((t) => t.value)
 
 function MyEarnings({ shop }: { shop: MyBarbershop }) {
   const commissions = useQuery({ queryKey: ["commissions", shop.id], queryFn: () => fetchCommissions(shop.id) })
-  const payouts = useQuery({ queryKey: ["payouts", shop.id], queryFn: () => fetchPayouts(shop.id) })
-  if (commissions.isError) return <QueryError error={commissions.error} onRetry={() => void commissions.refetch()} />
-  if (!commissions.data || !payouts.data) return <Loading label="Carregando seus ganhos" />
-  const sum = (status: string) => commissions.data.filter((c) => c.status === status).reduce((t, c) => t + c.valor_centavos, 0)
+  // Totais do banco (todas as comissões e repasses, só os do próprio barbeiro)
+  const totals = useQuery({ queryKey: ["commission-totals", shop.id], queryFn: () => fetchCommissionTotals(shop.id) })
+  if (commissions.isError || totals.isError) return <QueryError error={commissions.error ?? totals.error} onRetry={() => { void commissions.refetch(); void totals.refetch() }} />
+  if (!commissions.data || !totals.data) return <Loading label="Carregando seus ganhos" />
+  const sum = (k: "disponivel" | "aguardando" | "repassado" | "repasses") => totals.data.reduce((t, p) => t + p[k], 0)
   return (
     <div className="flex flex-col gap-4">
       <h2 className="font-display text-lg font-bold">Meus ganhos</h2>
-      <div className="grid grid-cols-2 gap-3 md:max-w-xl">
-        <Metric label="A receber" value={sum("provisionada")} />
-        <Metric label="Já repassado" value={sum("liquidada")} tone="income" />
+      <div className="grid grid-cols-2 gap-3 md:max-w-2xl md:grid-cols-3">
+        <Metric label="Disponível para repasse" value={sum("disponivel")} />
+        <Metric label="Aguardando pagamento" value={sum("aguardando")} />
+        <Metric label="Já repassado" value={sum("repassado")} tone="income" />
       </div>
-      <Section title="Minhas comissões" description={`${payouts.data.length} ${payouts.data.length === 1 ? "repasse recebido" : "repasses recebidos"} (${formatPrice(payouts.data.reduce((t, p) => t + p.valor_centavos, 0))}).`}>
+      <Section title="Minhas comissões" description={`A comissão é calculada ao concluir o atendimento e liberada na proporção do pagamento confirmado. ${sum("repasses")} ${sum("repasses") === 1 ? "repasse recebido" : "repasses recebidos"} (${formatPrice(sum("repassado"))}).`}>
         <CommissionList items={commissions.data} tz={shop.fuso ?? "America/Sao_Paulo"} />
       </Section>
     </div>

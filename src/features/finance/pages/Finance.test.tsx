@@ -8,7 +8,7 @@ const SHOP = { id: "loja-1", nome: "Barbearia", slug: "barbearia", endereco: nul
 const gate = vi.hoisted(() => ({ canManage: true }))
 const api = vi.hoisted(() => ({
   fetchReport: vi.fn(), fetchCompletedBookings: vi.fn(), fetchPayments: vi.fn(), fetchPaymentsWindow: vi.fn(), fetchRefundsWindow: vi.fn(),
-  fetchExpenses: vi.fn(), fetchPayouts: vi.fn(), fetchCommissions: vi.fn(), fetchRules: vi.fn(), createPayout: vi.fn(),
+  fetchExpenses: vi.fn(), fetchPayouts: vi.fn(), fetchCommissions: vi.fn(), fetchCommissionTotals: vi.fn(), fetchRules: vi.fn(), createPayout: vi.fn(),
   fetchExpenseBook: vi.fn(), fetchExpenseEvents: vi.fn(), createExpenses: vi.fn(), updateExpenseDetails: vi.fn(), revertExpensePayment: vi.fn(), createExpense: vi.fn(), updateExpense: vi.fn(), payExpense: vi.fn(), deleteExpense: vi.fn(), endExpenseRecurrence: vi.fn(),
   registerPayment: vi.fn(), confirmPayment: vi.fn(), discardPayment: vi.fn(), refundPayment: vi.fn(), saveRule: vi.fn(), deleteRule: vi.fn(),
 }))
@@ -52,6 +52,8 @@ function setup(windowPayments: unknown[] = []) {
   api.fetchPayouts.mockResolvedValue([])
   api.fetchRules.mockResolvedValue([])
   api.fetchCommissions.mockResolvedValue([{ id: "c1", booking_id: "b1", professional_id: "pr1", valor_centavos: 2400, base_centavos: 6000, regra_tipo: "percentual", regra_valor: 4000, status: "provisionada", criado_em: iso(), professionals: { nome: "Ana" } }])
+  // Totais do banco (commission_totals): Ana tem R$ 12 liberado, R$ 12 aguardando pagamento e R$ 36 já repassado
+  api.fetchCommissionTotals.mockResolvedValue([{ id: "pr1", nome: "Ana", avatar: null, disponivel: 1200, aguardando: 1200, repassado: 3600, repasses: 1 }])
   api.createPayout.mockResolvedValue("payout-1")
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<QueryClientProvider client={client}><MemoryRouter><Finance /></MemoryRouter></QueryClientProvider>)
@@ -70,7 +72,7 @@ describe("Financeiro (gestão)", () => {
 
   it("Resumo: indicadores do relatório com variação sobre o mês anterior, estados vazios honestos e sem inventar números", async () => {
     setup()
-    for (const label of ["Receita (recebido)", "Previsto (agendamentos)", "Custos", "Resultado estimado", "Comissões a repassar"]) expect((await screen.findAllByText(label)).length).toBeGreaterThan(0)
+    for (const label of ["Receita (recebido)", "Previsto (agendamentos)", "Custos", "Resultado estimado", "Comissões não repassadas"]) expect((await screen.findAllByText(label)).length).toBeGreaterThan(0)
     expect(screen.getByText("R$ 2.500,00")).toBeInTheDocument()
     expect(screen.getByText(/-R\$\s?1\.210,00/)).toBeInTheDocument()
     expect(screen.getAllByText("vs. mês anterior")).toHaveLength(4)
@@ -119,11 +121,13 @@ describe("Financeiro (gestão)", () => {
     expect(await within(row).findByRole("button", { name: "Registrar pagamento" })).toBeInTheDocument()
   })
 
-  it("Repasses: valores por profissional e repasse chamam create_payout com o profissional certo", async () => {
+  it("Repasses: totais do banco (só o liberado pelo pagamento vai para o repasse) e create_payout com o profissional certo", async () => {
     setup()
     const user = userEvent.setup()
     await user.click(await screen.findByRole("tab", { name: "Repasses" }))
-    await user.click(await screen.findByRole("button", { name: /Repassar R\$\s?24,00/ }))
+    expect((await screen.findAllByText("Aguardando pagamento")).length).toBeGreaterThan(0)
+    expect(api.fetchCommissionTotals).toHaveBeenCalledWith("loja-1")
+    await user.click(await screen.findByRole("button", { name: /Repassar R\$\s?12,00/ }))
     await waitFor(() => expect(api.createPayout).toHaveBeenCalledWith("pr1", expect.any(String)))
   })
 
@@ -132,6 +136,8 @@ describe("Financeiro (gestão)", () => {
     await userEvent.setup().click(await screen.findByRole("tab", { name: "Comissões" }))
     expect(await screen.findByText("Regras de comissão")).toBeInTheDocument()
     expect(screen.getByText("Comissões calculadas", { selector: "h2" })).toBeInTheDocument()
+    expect(screen.getByText("Aguardando pagamento")).toBeInTheDocument()
+    expect(screen.getByText("R$ 60,00")).toBeInTheDocument() // calculadas = liberado + aguardando + repassado, somadas no banco
     expect(screen.queryByRole("button", { name: /Repassar/ })).not.toBeInTheDocument()
   })
 
@@ -361,6 +367,9 @@ describe("Financeiro (barbeiro)", () => {
     setup()
     expect(await screen.findByText("Meus ganhos")).toBeInTheDocument()
     expect(screen.queryAllByRole("tab")).toHaveLength(0)
-    expect(await screen.findByText("A receber")).toBeInTheDocument()
+    expect(await screen.findByText("Disponível para repasse")).toBeInTheDocument()
+    expect(screen.getByText("Aguardando pagamento")).toBeInTheDocument()
+    expect(screen.getByText(/1 repasse recebido \(R\$\s?36,00\)/)).toBeInTheDocument()
+    expect(api.fetchPayouts).not.toHaveBeenCalled()
   })
 })

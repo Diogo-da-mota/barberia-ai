@@ -37,13 +37,14 @@ describe("textos", () => {
   it("rotula formas de pagamento e estados de comissão", () => {
     expect(paymentFormLabel("pix")).toBe("PIX")
     expect(paymentFormLabel("credito")).toBe("Crédito")
-    expect(formatCommissionStatus("provisionada")).toBe("A repassar")
+    expect(formatCommissionStatus("provisionada")).toBe("Prevista")
     expect(formatCommissionStatus("liquidada")).toBe("Repassada")
     expect(formatCommissionStatus("cancelada")).toBe("Cancelada")
   })
   it("traduz erros do servidor sem vazar detalhes", () => {
     expect(financeErrorMessage({ message: "overpayment" })).toMatch(/maior que o valor/)
     expect(financeErrorMessage({ message: "commission_settled" })).toMatch(/repasse/)
+    expect(financeErrorMessage({ message: "commission_settled" })).toMatch(/em parte/) // N5: o repasse pode ter sido parcial (0062)
     expect(financeErrorMessage({ message: "nothing_to_pay" })).toMatch(/Não há comissões/)
     expect(financeErrorMessage({ message: "idempotency_conflict" })).toMatch(/Tente novamente/)
     expect(financeErrorMessage({ message: "relation \"payments\" does not exist" })).toBe("Não foi possível concluir. Tente novamente.")

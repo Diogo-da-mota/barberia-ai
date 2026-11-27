@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ProfessionalTag } from "@/features/catalog/components/ProfessionalPhoto"
 import { fetchProfessionals, fetchServices } from "@/features/catalog/api"
@@ -11,10 +11,10 @@ import { EmptyState, Field, MoneyInput, StatusBadge } from "@/ui/finance"
 import { Input } from "@/ui/input"
 import { OptionSelect } from "@/ui/option-select"
 import { toast } from "@/ui/sonner"
-import { deleteRule, fetchCommissions, fetchRules, saveRule, type CommissionRow } from "../api"
+import { deleteRule, fetchCommissionTotals, fetchCommissions, fetchRules, saveRule, type CommissionRow } from "../api"
 import { describeRule, financeErrorMessage, formatCommissionStatus, parsePercent, type RuleKind } from "../domain"
-import { commissionsByProfessional } from "../summary"
 import { FIELD, Loading, QueryError, Section, StatStrip } from "./FinanceUI"
+import { refreshOperational } from "@/lib/sync"
 
 const LIMIT = 200
 
@@ -43,6 +43,7 @@ export function CommissionsTab({ shop }: { shop: MyBarbershop }) {
   const tz = shop.fuso ?? "America/Sao_Paulo"
   const rules = useQuery({ queryKey: ["rules", shop.id], queryFn: () => fetchRules(shop.id) })
   const commissions = useQuery({ queryKey: ["commissions", shop.id], queryFn: () => fetchCommissions(shop.id) })
+  const totals = useQuery({ queryKey: ["commission-totals", shop.id], queryFn: () => fetchCommissionTotals(shop.id) })
   const team = useQuery({ queryKey: ["professionals", shop.id], queryFn: () => fetchProfessionals(shop.id) })
   const services = useQuery({ queryKey: ["services", shop.id], queryFn: () => fetchServices(shop.id) })
 
@@ -58,11 +59,7 @@ export function CommissionsTab({ shop }: { shop: MyBarbershop }) {
   const serviceList = services.data?.status === "ok" ? services.data.data : []
   const nameOf = (id: string | null, list: { id: string; nome: string }[], fallback: string) => (id ? list.find((x) => x.id === id)?.nome ?? "—" : fallback)
 
-  const refreshAll = () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["rules", shop.id] }),
-    queryClient.invalidateQueries({ queryKey: ["commissions", shop.id] }),
-    queryClient.invalidateQueries({ queryKey: ["finance-report", shop.id] }),
-  ])
+  const refreshAll = () => Promise.all([queryClient.invalidateQueries({ queryKey: ["rules", shop.id] }), refreshOperational(queryClient)])
   const save = useMutation({
     mutationFn: (v: number) => saveRule({ shopId: shop.id, professionalId: prof || null, serviceId: service || null, tipo, valor: v }),
     onSuccess: async () => { setValor(""); setValorFixo(null); setError(null); await refreshAll(); toast.success("Regra salva.") },
@@ -81,23 +78,22 @@ export function CommissionsTab({ shop }: { shop: MyBarbershop }) {
     save.mutate(v)
   }
 
-  const byProfessional = useMemo(() => commissionsByProfessional(commissions.data ?? []), [commissions.data])
+  if (rules.isError || commissions.isError || totals.isError) return <QueryError error={rules.error ?? commissions.error ?? totals.error} onRetry={() => { void rules.refetch(); void commissions.refetch(); void totals.refetch() }} />
+  if (!rules.data || !commissions.data || !totals.data) return <Loading label="Carregando comissões" />
 
-  if (rules.isError || commissions.isError) return <QueryError error={rules.error ?? commissions.error} onRetry={() => { void rules.refetch(); void commissions.refetch() }} />
-  if (!rules.data || !commissions.data) return <Loading label="Carregando comissões" />
-
-  const pendente = byProfessional.reduce((t, p) => t + p.pendente, 0)
-  const repassado = byProfessional.reduce((t, p) => t + p.repassado, 0)
+  const sum = (k: "disponivel" | "aguardando" | "repassado") => totals.data.reduce((t, p) => t + p[k], 0)
+  const [disponivel, aguardando, repassado] = [sum("disponivel"), sum("aguardando"), sum("repassado")]
   const listed = filter === "todas" ? commissions.data : commissions.data.filter((c) => c.status === filter)
 
   return (
     <div className="flex flex-col gap-4">
       <StatStrip items={[
-        { label: "Comissões calculadas", value: formatPrice(pendente + repassado) },
-        { label: "Pendentes (a repassar)", value: formatPrice(pendente), tone: pendente > 0 ? "warning" : undefined },
+        { label: "Comissões calculadas", value: formatPrice(disponivel + aguardando + repassado) },
+        { label: "Liberadas (a repassar)", value: formatPrice(disponivel), tone: disponivel > 0 ? "warning" : undefined },
+        { label: "Aguardando pagamento", value: formatPrice(aguardando) },
         { label: "Já repassadas", value: formatPrice(repassado), tone: "income" },
       ]} />
-      {commissions.data.length >= LIMIT && <p className="-mt-2 text-xs text-muted-foreground">Somando as {LIMIT} comissões mais recentes.</p>}
+      {commissions.data.length >= LIMIT && <p className="-mt-2 text-xs text-muted-foreground">A lista mostra as {LIMIT} comissões mais recentes; os totais acima somam todas.</p>}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="flex min-w-0 flex-col gap-4">
@@ -105,7 +101,7 @@ export function CommissionsTab({ shop }: { shop: MyBarbershop }) {
             title="Comissões calculadas"
             action={
               <div role="group" aria-label="Filtrar por situação" className="flex gap-1 rounded-md bg-surface-alt p-1">
-                {([["todas", "Todas"], ["provisionada", "A repassar"], ["liquidada", "Repassadas"]] as const).map(([v, label]) => (
+                {([["todas", "Todas"], ["provisionada", "Previstas"], ["liquidada", "Repassadas"]] as const).map(([v, label]) => (
                   <button key={v} type="button" aria-pressed={filter === v} onClick={() => setFilter(v)} className={cn("min-h-9 rounded px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", filter === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{label}</button>
                 ))}
               </div>

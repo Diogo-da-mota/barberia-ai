@@ -160,7 +160,7 @@ export function SummaryTab({ shop, range }: { shop: MyBarbershop; range: Range }
             <>
               <SideStat icon={Trophy} label="Serviço de maior receita" value={derived.topService?.key ?? "—"} hint={derived.topService ? `${formatPrice(derived.topService.cents)} confirmados no período` : "Sem pagamentos confirmados no período"} />
               <SideStat icon={Receipt} label="Ticket médio realizado" value={derived.ticket === null ? "—" : formatPrice(derived.ticket)} hint={derived.ticket === null ? `Precisa de ${MIN_TICKET_SAMPLE} atendimentos pagos no mês (há ${derived.bookingsPaid})` : `Valor médio por atendimento (${derived.bookingsPaid} pagos)`} />
-              <SideStat icon={Users} label="Comissões a repassar" value={formatPrice(r.comissoes_provisionadas_centavos)} hint={`Já repassadas: ${formatPrice(r.comissoes_liquidadas_centavos)}`} />
+              <SideStat icon={Users} label="Comissões não repassadas" value={formatPrice(r.comissoes_provisionadas_centavos)} hint={`Já repassadas: ${formatPrice(r.comissoes_liquidadas_centavos)}`} />
             </>
           )}
         </div>

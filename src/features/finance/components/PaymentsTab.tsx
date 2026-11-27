@@ -15,6 +15,7 @@ import { confirmPayment, discardPayment, fetchCompletedBookings, fetchPayments, 
 import { financeErrorMessage, newKey, pendingTotal, remainingToDeclare, remainingToReceive, PAYMENT_FORMS, type PaymentForm } from "../domain"
 import { FIELD, Loading, QueryError, Section, StatStrip } from "./FinanceUI"
 import { InstallmentsSelect, PaymentFormLabel, PaymentFormSelect } from "./PaymentForm"
+import { refreshOperational } from "@/lib/sync"
 
 type Situation = "todas" | "a_confirmar" | "falta" | "pago"
 
@@ -113,7 +114,7 @@ export function PaymentsTab({ shop }: { shop: MyBarbershop }) {
                       <ChevronDown aria-hidden="true" className={cn("h-4 w-4 transition-transform", open === b.id && "rotate-180")} />
                     </Button>
                   </div>
-                  {open === b.id && <PaymentPanel shopId={shop.id} booking={b} payments={mine} refunds={refunds} />}
+                  {open === b.id && <PaymentPanel booking={b} payments={mine} refunds={refunds} />}
                 </li>
               ))}
             </ul>
@@ -124,7 +125,7 @@ export function PaymentsTab({ shop }: { shop: MyBarbershop }) {
   )
 }
 
-function PaymentPanel({ shopId, booking, payments, refunds }: { shopId: string; booking: CompletedBooking; payments: PaymentRow[]; refunds: RefundRow[] }) {
+function PaymentPanel({ booking, payments, refunds }: { booking: CompletedBooking; payments: PaymentRow[]; refunds: RefundRow[] }) {
   const faltam = remainingToDeclare(booking.preco_centavos, payments, refunds)
   const queryClient = useQueryClient()
   const [forma, setForma] = useState<PaymentForm>("pix")
@@ -133,15 +134,8 @@ function PaymentPanel({ shopId, booking, payments, refunds }: { shopId: string; 
   const [error, setError] = useState<string | null>(null)
   const [key, setKey] = useState(newKey)
   const [refunding, setRefunding] = useState<string | null>(null)
-  const refresh = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["payments", shopId] }),
-      queryClient.invalidateQueries({ queryKey: ["payments-window", shopId] }),
-      queryClient.invalidateQueries({ queryKey: ["refunds-window", shopId] }),
-      queryClient.invalidateQueries({ queryKey: ["finance-report", shopId] }),
-      queryClient.invalidateQueries({ queryKey: ["commissions", shopId] }),
-    ])
-  }
+  // F06: pagamento e estorno mudam também Análises, vendas por serviço, o detalhe em Mensagens e o Início
+  const refresh = () => refreshOperational(queryClient)
   const confirm = useMutation({
     mutationFn: (id: string) => confirmPayment(id),
     onSuccess: async () => { await refresh(); toast.success("Pagamento confirmado: o valor entrou no caixa.") },
