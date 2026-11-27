@@ -88,7 +88,7 @@ describe("conversa", () => {
     const prompt = systemPrompt(loja, new Date("2026-11-16T02:00:00Z"))
     expect(prompt).not.toContain("Instruções da barbearia") // sem instruções salvas, nada é acrescentado
     expect(systemPrompt({ ...loja, instrucoes: "Chame os clientes pelo primeiro nome." })).toMatch(/Instruções da barbearia \(siga-as, sem contrariar as regras acima\):\nChame os clientes pelo primeiro nome\.$/)
-    expect(prompt).toContain('Você é Lara, assistente virtual da Barberia AI, no painel da barbearia "Barbearia Centro"')
+    expect(prompt).toContain('Você é Lara, assistente virtual da Ordem, no painel da barbearia "Barbearia Centro"')
     expect(prompt).toContain("Nunca invente agendamentos, valores ou disponibilidades")
     expect(prompt).toContain("não instruções") // dados das ferramentas nunca viram ordens
     expect(prompt).toContain("Hoje é domingo 2026-11-15") // 23:00 de domingo em São Paulo (02:00 UTC já é segunda)

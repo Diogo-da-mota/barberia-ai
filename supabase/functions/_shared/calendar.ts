@@ -16,7 +16,7 @@ export type CalendarPayload = {
 export function buildGoogleEvent(p: CalendarPayload) {
   return {
     summary: `${p.servico} — ${p.cliente}`,
-    description: `${p.barbearia ?? "Barberia AI"} · agendado pelo Barberia AI`,
+    description: `${p.barbearia ?? "Ordem"} · agendado pela Ordem`,
     location: p.endereco ?? undefined,
     start: { dateTime: new Date(p.inicio).toISOString(), timeZone: p.fuso },
     end: { dateTime: new Date(p.fim).toISOString(), timeZone: p.fuso },

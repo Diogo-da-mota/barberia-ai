@@ -14,7 +14,7 @@ Status possíveis: pendente · em execução · concluída · bloqueada.
 | 3 | SMTP e autenticação | e-mails confiáveis | cadastro, confirmação, recuperação e link expirado validados com SMTP próprio | domínio + contratar provedor + DNS | bloqueada (domínio e conta) |
 | 4 | Finalizar WhatsApp | avisos de cancelamento, reagendamento e conclusão | sem duplicar, sem enviar antigo, desligado por padrão, testes | aplicar 0066 + publicar + aprovar textos | código pronto (aguarda autorização) |
 | 5 | Cobrança e assinaturas | assinatura paga pelo provedor, validada no servidor | checkout sandbox, webhook autenticado, estados corretos | escolha do provedor, sandbox, preços | aguarda escolha do provedor |
-| 6 | Landing Ordem | revisar a landing existente | sem promessa falsa, responsiva, SEO, links | autorização para publicar | pendente |
+| 6 | Landing Ordem | revisar a landing existente | sem promessa falsa, responsiva, SEO, links | autorização para publicar | revisada (publicação aguarda autorização) |
 | 7 | Onboarding | proprietário começa sozinho | jornada de 12 passos sem obstáculo comprovado | — | pendente |
 | 8 | Validação comercial | ponta a ponta com sandbox | fluxos novos + integrações validados, dados fictícios removidos | etapas 2–5 | pendente |
 | 9 | Versionamento e publicação | versão final pronta | suíte, tsc, eslint, build, diffs, ordem de publicação e reversão | autorização para publicar | pendente |
@@ -310,3 +310,53 @@ Mercado Pago fica atrás por não ter Pix na assinatura. Stripe só compensa se 
 - definir preços por plano, período de teste e carência da inadimplência.
 
 **Commit:** este registro (`docs(billing)`). **Produção:** nada alterado.
+
+---
+
+## Etapa 6 — Landing Ordem
+
+**Status:** revisada e corrigida localmente; **publicação aguarda autorização** (e deve vir depois do SMTP, ver
+abaixo).
+
+**Revisado:**
+- Identidade Ordem: `index.html`, landing e e-mails. "Barberia" só aparece em comentário de CSS.
+- Imagens: 6, todas com `alt`; a de compartilhamento tem 243 KB.
+- Títulos: 1 `h1`, seções em `h2` (`SectionHead`), cartões em `h3`.
+- Links: `/acesso`, `/dashboard` e o pop-up de criar conta.
+- Promessas: cada item do texto confere com o que o produto faz (lembrete com SIM/NÃO depois de conectar o WhatsApp,
+  reserva única por profissional, área do cliente, financeiro e comissões). Sem preços, números ou depoimentos (o
+  teste proíbe).
+
+**Corrigido:**
+- Compartilhamento:
+  - `og:image` relativa (WhatsApp e Facebook não mostravam a imagem) → absoluta, com largura, altura e descrição
+    (conferida vendo a imagem);
+  - incluídos `og:site_name`, `og:locale`, `twitter:card` e `theme-color` (`--lp-ground`).
+- `public/robots.txt` (não existia): libera a landing e as páginas das barbearias e bloqueia painel, login e áreas
+  privadas. Cada rota vai com `$` e `/`, porque um `Disallow` só por prefixo bloquearia uma barbearia `/sitebarber`.
+- "PIX, dinheiro e cartão" → "Registro de PIX, dinheiro e cartão": o app registra pagamentos, não cobra online.
+- Marca antiga que o usuário lia:
+  - o prompt da Lara dizia "assistente virtual da Barberia AI";
+  - o evento do Google Agenda dizia "agendado pelo Barberia AI";
+  - os dois passam a dizer Ordem. Valem quando `assistant` e `outbox-worker` forem publicados junto com a marca.
+
+**Testes:** landing e rotas 28/28; Lara e calendário 25/25 (TDD no prompt); build com `robots.txt` e 9 marcações
+`og:`.
+
+**Pendências e dependências (registradas, não implementadas):**
+1. **Publicar só depois do SMTP:** a landing diz "crie uma com e-mail e senha", e hoje o e-mail de confirmação não
+   chega a quem não é da equipe (Etapa 3).
+2. **Domínio:** `og:image` aponta para `barberia-ai.vercel.app`; trocar quando houver domínio da Ordem.
+3. **Planos:** sem seção de preços até o proprietário definir os valores (Etapa 5); nada inventado.
+4. **Prévia ao compartilhar o link de uma barbearia:** o site é uma SPA, e os robôs do WhatsApp e do Instagram não
+   rodam JavaScript; o link `/:slug` mostra a prévia da plataforma, não a da barbearia. Resolver exige um Routing
+   Middleware na Vercel que monte o `og:` por endereço (melhoria; aguarda decisão).
+5. **Desempenho:** o JavaScript é um arquivo só (1,5 MB; 432 KB compactado), e a landing baixa o painel inteiro.
+   Dividir as telas do painel com `React.lazy` reduziria a primeira carga (melhoria; aguarda decisão).
+6. **Conferência visual e responsiva:** o Playwright não está instalado, e a extensão do Chrome não alcança
+   `localhost`. Precisa de uma prévia protegida da Vercel (pela CLI, sem `--prod`; com autorização) ou da conferência
+   pelo proprietário.
+7. Chaves internas com o nome antigo ficam: `barberia:accent` e `barberia-auth-*` (trocar desconectaria todos) e os
+   nomes dos projetos na Vercel e no Supabase.
+
+**Commit:** `feat(branding)`. **Produção:** nada alterado.

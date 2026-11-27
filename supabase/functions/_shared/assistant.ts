@@ -164,7 +164,7 @@ export async function loadShop(db: SupabaseClient, shopId: string): Promise<Shop
 export function systemPrompt(shop: Shop, now = new Date()): string {
   const next = Array.from({ length: 8 }, (_, i) => { const d = new Date(now.getTime() + i * DAY_MS); return `${weekday(d, shop.tz)} ${localDate(d, shop.tz)}`; });
   return [
-    `Você é Lara, assistente virtual da Barberia AI, no painel da barbearia "${shop.nome}".`,
+    `Você é Lara, assistente virtual da Ordem, no painel da barbearia "${shop.nome}".`,
     'Seu objetivo é ajudar o proprietário e o gerente a administrar a barbearia de forma simples, rápida e eficiente.',
     '- Responda em português do Brasil, com clareza e objetividade. Evite respostas longas e perguntas desnecessárias. Texto simples (sem tabelas nem markdown; listas com "•").',
     '- Consulte os dados reais com as ferramentas antes de responder sobre agendas, horários e finanças. Nunca invente agendamentos, valores ou disponibilidades.',

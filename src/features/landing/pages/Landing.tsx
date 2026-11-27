@@ -117,7 +117,7 @@ const FEATURES: { tab: string; icon: LucideIcon; title: string; text: string; it
     icon: Wallet,
     title: "Pagamentos, comissões e contas a pagar",
     text: "Receita confirmada, custos e movimentações do mês, com a comissão de cada profissional.",
-    items: ["PIX, dinheiro e cartão", "Comissões e repasses", "Contas com vencimento"],
+    items: ["Registro de PIX, dinheiro e cartão", "Comissões e repasses", "Contas com vencimento"],
     print: "financeiro",
     path: "/financeiro",
     alt: "Tela Financeiro do painel: valores do mês, evolução da receita e origem dos valores.",
