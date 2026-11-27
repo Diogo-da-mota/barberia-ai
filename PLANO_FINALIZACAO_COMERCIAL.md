@@ -10,7 +10,7 @@ Status possíveis: pendente · em execução · concluída · bloqueada.
 | # | Etapa | Objetivo | Aceite | Depende de | Status |
 |---|---|---|---|---|---|
 | 1 | Infraestrutura e segurança | Vercel e Supabase sem erros; segredos sem uso identificados | logs e rotinas sem falha; webhook v6 com evento real; lista de remoção pronta | autorização para remover | concluída (remoção aguarda autorização) |
-| 2 | Restabelecer a Lara | chave válida e respostas com dados reais | 8 cenários respondidos com dados e permissões corretas | chave nova (proprietário) | pendente |
+| 2 | Restabelecer a Lara | chave válida e respostas com dados reais | 8 cenários respondidos com dados e permissões corretas | chave nova (proprietário) | bloqueada (chave) |
 | 3 | SMTP e autenticação | e-mails confiáveis | cadastro, confirmação, recuperação e link expirado validados com SMTP próprio | contratar provedor + DNS | pendente |
 | 4 | Finalizar WhatsApp | avisos de cancelamento, reagendamento e conclusão | sem duplicar, sem enviar antigo, desligado por padrão, testes | aprovação de textos e ativação | pendente |
 | 5 | Cobrança e assinaturas | assinatura paga pelo provedor, validada no servidor | checkout sandbox, webhook autenticado, estados corretos | escolha do provedor, sandbox, preços | pendente |
@@ -75,3 +75,54 @@ vercel env ls --scope team_IhbKygppkChF5UCUc2XiFD0f   # conferir: só as 6 VITE_
 
 **Testes:** só leitura (CLI). **Commit:** `chore(infra)` deste plano. **Produção:** nada alterado.
 **Ações do proprietário:** autorizar a remoção das 13 variáveis; conferir a chave no AWS IAM.
+
+---
+
+## Etapa 2 — Restabelecer a Lara
+
+**Status:** bloqueada — depende só da chave nova. Nada foi reconstruído nem alterado.
+
+**Configuração atual (2026-11-27):**
+- Uma barbearia com chave: `babearia-do-tico`, provedor OpenAI, salva em 2026-11-16, recusada (401 = chave inválida
+  ou revogada). Sem instruções personalizadas salvas.
+- Funções: `assistant` v6 e `ai-credentials` v5 (JWT ligado); segredo `AI_CREDENTIALS_KEY` presente.
+- Ferramentas (só leitura, barbearia da sessão, token de quem está logado → RLS): `listar_agendamentos` (até 31 dias),
+  `horarios_disponiveis` (`get_availability`), `faturamento` (`finance_report`: previsto, recebido, custos,
+  **comissões** e resultado). Comissão **por profissional** não existe como ferramenta: a Lara deve dizer que não tem
+  esse dado (cenário de pergunta não suportada).
+- Custo: até 5 consultas por pergunta (`MAX_ROUNDS`), histórico de 20 mensagens, teste da chave só no card de
+  Configurações e no máximo a cada 30 min; o chat não testa a chave.
+
+**Modelo:**
+- Anthropic: `claude-opus-5-5`, válido.
+- OpenAI: `gpt-6-astra`. O catálogo da OpenAI lista só `gpt-6.2-astra` (sem mini/nano), mas o guia de migração da
+  própria OpenAI manda usar `gpt-6-astra` → provável apelido. Sem chave válida não dá para provar: a 401 acontece
+  antes de o modelo ser conferido. O teste ao salvar a chave separa "modelo indisponível" (404).
+  **Se aparecer "Modelo indisponível":** trocar `OPENAI_MODEL` para `gpt-6.2-astra` (1 linha em
+  `supabase/functions/_shared/assistant.ts`) e publicar `assistant` + `ai-credentials` (autorização).
+- Preço Astra: US$ 8 entrada / US$ 40 saída por milhão de tokens. Estimativa: cerca de US$ 0,05 por pergunta
+  (algo como 6 mil tokens de entrada em 2 rodadas e 300 de saída). Opções mais baratas da mesma família com
+  ferramentas: `gpt-6.2-sol` (US$ 2/10) e `gpt-6.1-terra` (US$ 1/5). **Decisão comercial do proprietário;** nada
+  foi trocado.
+
+**Testes:** 5 arquivos, 46/46: isolamento pela barbearia da sessão (ignora a que a IA mandar), período inválido,
+horários, faturamento com permissão conferida no banco, histórico, prompt com instruções e data local, erros
+401/403/404/429, o chat não testa a chave.
+
+**Ação do proprietário (a chave nunca passa pelo chat nem pelo terminal):**
+1. Em platform.openai.com › API keys, gerar uma chave nova num projeto com crédito ativo (sem crédito = 429).
+2. Entrar como proprietário em https://barberia-ai.vercel.app/configuracoes › card **Conexão de IA** › trocar a chave ›
+   provedor OpenAI › colar › Salvar. O servidor testa com o modelo da Lara e grava cifrada; a tela mostra só o final.
+3. Avisar o resultado do card (conectada / modelo indisponível / sem crédito).
+
+**Validação depois da chave (roteiro pronto):** perguntar na Lara e comparar com o banco (consulta só leitura):
+1. "Quais são os agendamentos de hoje?"
+2. "Como está a agenda desta semana?"
+3. "Quais horários livres amanhã para corte?"
+4. "Quanto faturei este mês?"
+5. "Quanto deu de comissões este mês?"
+6. Pergunta não suportada ("Qual a comissão do João?" / "Qual a previsão do tempo?"): deve dizer que não tem o dado.
+7. Instrução personalizada (salvar uma regra em *Instruções da Lara* e conferir que ela segue).
+8. Isolamento: com duas barbearias, a resposta só traz dados da barbearia ativa; o barbeiro não vê faturamento.
+
+**Commit:** só este registro (`docs(ai)`). **Produção:** nada alterado.
