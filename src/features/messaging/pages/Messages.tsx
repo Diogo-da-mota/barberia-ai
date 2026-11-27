@@ -18,7 +18,7 @@ import { deleteOutboxEvent, fetchInbound, fetchIntegrations, fetchOutbox, fetchO
 import { MessageStats, MessageInfo, MessageRow, ReplyList, StatusFilters, WhatsAppStatus } from "../components/CentralParts"
 import { MessageBookingDialog, MessageDetail } from "../components/MessageBookingDialog"
 import { NotificationsPanel } from "../components/NotificationsPanel"
-import { eventLabel, matchesFilter, type StatusFilter } from "../domain"
+import { eventLabel, matchesFilter, sendStatus, type StatusFilter } from "../domain"
 
 const TABS = [{ value: "mensagens", label: "Mensagens" }, { value: "notificacoes", label: "Notificações" }] as const
 const TAB_IDS = TABS.map((t) => t.value)
@@ -109,7 +109,7 @@ function Panels({ shop }: { shop: MyBarbershop }) {
   const total = (status: string) => summary.data.find((s) => s.status === status)?.total ?? 0
   const repliesByBooking = new Map<string, InboundRow>()
   for (const r of inbound.data) if (r.booking_id && !repliesByBooking.has(r.booking_id)) repliesByBooking.set(r.booking_id, r) // já vem da mais nova para a mais antiga
-  const shown = outbox.data.filter((m) => matchesFilter(m.status, filter))
+  const shown = outbox.data.filter((m) => matchesFilter(sendStatus(m), filter))
   const selected = outbox.data.find((m) => m.id === selectedId) ?? null
   const replyOf = (m: OutboxRow | null) => (m?.bookings ? repliesByBooking.get(m.bookings.id) ?? null : null)
 

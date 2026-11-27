@@ -1,5 +1,15 @@
 export type OutboxStatus = "pendente" | "enviando" | "enviado" | "falhou" | "bloqueado" | "cancelado"
 
+/**
+ * F12: a fila só ENVIA pelo WhatsApp confirmação, lembretes, retorno e o link de reagendar (claim_whatsapp_outbox, 0045;
+ * o resumo do servidor usa a mesma regra, 0063). Cancelamento, criação, reagendamento e conclusão ficam só registrados
+ * (funcionalidade não implementada): pendente desses tipos vira "registro", nunca "Na fila".
+ */
+export function sendStatus(m: { tipo: string; status: string; max_tentativas: number; canal: string }): string {
+  const sai = m.tipo === "reserva_confirmada" || /^lembrete_/.test(m.tipo) || /^reativacao_/.test(m.tipo) || (m.tipo === "reserva_reagendada" && m.max_tentativas === 1)
+  return m.status === "pendente" && m.canal === "whatsapp" && !sai ? "registro" : m.status
+}
+
 const EVENTS: Record<string, string> = {
   reserva_criada: "Confirmação da reserva",
   reserva_confirmada: "Reserva confirmada",
@@ -24,7 +34,7 @@ export function eventLabel(tipo: string): string {
 }
 
 export const statusLabel = (status: string) =>
-  ({ pendente: "Na fila", enviando: "Enviando", enviado: "Enviado", falhou: "Falhou", bloqueado: "Bloqueado", cancelado: "Cancelado" } as Record<string, string>)[status] ?? status
+  ({ pendente: "Na fila", enviando: "Enviando", enviado: "Enviado", falhou: "Falhou", bloqueado: "Bloqueado", cancelado: "Cancelado", registro: "Não sai pelo WhatsApp" } as Record<string, string>)[status] ?? status
 
 export function outboxStatusVariant(status: string): "income" | "danger" | "warning" | "info" | "default" {
   return ({ enviado: "income", falhou: "danger", bloqueado: "warning", pendente: "info", enviando: "info" } as Record<string, "income" | "danger" | "warning" | "info">)[status] ?? "default"
@@ -92,7 +102,7 @@ export function matchesFilter(status: string, filter: StatusFilter): boolean {
 
 /** Rótulo do envio no singular feminino ("a mensagem"): Na fila · Enviando · Enviada · Falhou · Bloqueada · Cancelada. */
 export const sendLabel = (status: string) =>
-  ({ pendente: "Na fila", enviando: "Enviando", enviado: "Enviada", falhou: "Falhou", bloqueado: "Bloqueada", cancelado: "Cancelada" } as Record<string, string>)[status] ?? status
+  ({ pendente: "Na fila", enviando: "Enviando", enviado: "Enviada", falhou: "Falhou", bloqueado: "Bloqueada", cancelado: "Cancelada", registro: "Não sai pelo WhatsApp" } as Record<string, string>)[status] ?? status
 
 /** Resposta do cliente ao lembrete: SIM confirma a presença, NÃO avisa que não vai (não cancela); o resto foi ignorado ou rejeitado. */
 export function replyKind(motivo: string | null, status: string): "confirmou" | "nao_vai" | "outra" {

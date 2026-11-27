@@ -67,7 +67,7 @@ describe("Integração WhatsApp (Evolution): botão, QR e estado", () => {
     await act(() => vi.advanceTimersByTimeAsync(3000))
     expect(await screen.findByText("WhatsApp conectado")).toBeInTheDocument()
     expect(screen.queryByAltText(ALT)).not.toBeInTheDocument()
-    expect(screen.getByText(/\+55 64 9329-6649/)).toBeInTheDocument()
+    expect(screen.getByText("+55 64 99329-6649")).toBeInTheDocument() // F18: o WhatsApp manda sem o 9; a tela mostra com
     expect(screen.getByRole("button", { name: /Desconectar/ })).toHaveClass("bg-income")
     expect(toast.success).toHaveBeenCalledWith("WhatsApp conectado!")
   })

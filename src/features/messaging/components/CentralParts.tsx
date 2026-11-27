@@ -4,7 +4,7 @@ import { StatusBadge } from "@/ui/finance"
 import { WhatsAppIcon } from "@/ui/whatsapp-icon"
 import { formatDateTime } from "@/features/booking/domain"
 import type { InboundRow, OutboxRow } from "../api"
-import { channelLabel, eventLabel, inboundReasonLabel, maskPhone, matchesFilter, outboxReasonLabel, replyKind, sendLabel, STATUS_FILTERS, whatsappState, type StatusFilter } from "../domain"
+import { channelLabel, eventLabel, inboundReasonLabel, maskPhone, matchesFilter, outboxReasonLabel, replyKind, sendLabel, sendStatus, STATUS_FILTERS, whatsappState, type StatusFilter } from "../domain"
 
 type Tone = "info" | "income" | "danger" | "warning" | "default"
 const TONE_TEXT: Record<Tone, string> = { info: "text-info", income: "text-income", danger: "text-danger", warning: "text-warning", default: "text-muted-foreground" }
@@ -12,6 +12,7 @@ const TONE_BG: Record<Tone, string> = { info: "bg-info/10", income: "bg-income/1
 const SEND_UI: Record<string, { icon: typeof Clock; tone: Tone }> = {
   pendente: { icon: Clock, tone: "info" }, enviando: { icon: Loader2, tone: "info" }, enviado: { icon: CheckCheck, tone: "income" },
   falhou: { icon: AlertTriangle, tone: "danger" }, bloqueado: { icon: Ban, tone: "warning" }, cancelado: { icon: CircleSlash, tone: "default" },
+  registro: { icon: CircleSlash, tone: "default" }, // F12: tipo que a fila não envia pelo WhatsApp
 }
 
 /** Faixa do canal WhatsApp: mostra o estado REAL da integração. Sem botão de conectar (a ativação é no servidor). */
@@ -55,8 +56,8 @@ export function MessageStats({ total }: { total: (status: string) => number }) {
 export function StatusFilters({ rows, value, onChange }: { rows: OutboxRow[]; value: StatusFilter; onChange: (value: StatusFilter) => void }) {
   return (
     <div role="group" aria-label="Filtrar por estado do envio" className="flex flex-wrap gap-2">
-      {STATUS_FILTERS.filter((f) => f.id === "todas" || rows.some((r) => matchesFilter(r.status, f.id)) || value === f.id).map((f) => {
-        const count = f.id === "todas" ? rows.length : rows.filter((r) => matchesFilter(r.status, f.id)).length
+      {STATUS_FILTERS.filter((f) => f.id === "todas" || rows.some((r) => matchesFilter(sendStatus(r), f.id)) || value === f.id).map((f) => {
+        const count = f.id === "todas" ? rows.length : rows.filter((r) => matchesFilter(sendStatus(r), f.id)).length
         return (
           <button key={f.id} type="button" aria-pressed={value === f.id} onClick={() => onChange(f.id)}
             className={cn("min-h-10 rounded-lg border px-3 text-sm font-medium transition-colors", value === f.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-foreground/5")}>
@@ -73,7 +74,8 @@ export function MessageRow({ message: m, tz, selected, reply, onSelect, onDelete
   message: OutboxRow; tz: string; selected: boolean; reply: InboundRow | undefined; onSelect: () => void; onDelete: () => void
 }) {
   const b = m.bookings
-  const ui = SEND_UI[m.status] ?? SEND_UI.cancelado
+  const status = sendStatus(m)
+  const ui = SEND_UI[status] ?? SEND_UI.cancelado
   const Icon = ui.icon
   const Channel = m.canal === "whatsapp" ? WhatsAppIcon : CalendarDays
   const kind = reply ? replyKind(reply.motivo, reply.status) : null
@@ -93,7 +95,7 @@ export function MessageRow({ message: m, tz, selected, reply, onSelect, onDelete
         {m.ultimo_erro && <span className="truncate text-xs text-muted-foreground">{outboxReasonLabel(m.ultimo_erro)}</span>}
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1.5 pr-9">
-        <StatusBadge variant={ui.tone}>{sendLabel(m.status)}</StatusBadge>
+        <StatusBadge variant={ui.tone}>{sendLabel(status)}</StatusBadge>
         {kind && (
           <span className={cn("inline-flex items-center gap-1 text-xs font-medium", kind === "confirmou" ? "text-income" : kind === "nao_vai" ? "text-danger" : "text-muted-foreground")}>
             <MessageSquareReply className="h-3.5 w-3.5" aria-hidden="true" />
@@ -161,7 +163,7 @@ export function ReplyList({ items, tz, active }: { items: InboundRow[]; tz: stri
 export function MessageInfo({ message: m, tz }: { message: OutboxRow; tz: string }) {
   const rows: [string, string][] = [
     ["Tipo", eventLabel(m.tipo)], ["Canal", channelLabel(m.canal)], ...(m.canal === "whatsapp" ? [["Destino", maskPhone(m.destino)] as [string, string]] : []),
-    ["Estado", sendLabel(m.status)], ["Criada", formatDateTime(m.criado_em, tz)], ["Tentativas", `${m.tentativas}/${m.max_tentativas}`],
+    ["Estado", sendLabel(sendStatus(m))], ["Criada", formatDateTime(m.criado_em, tz)], ["Tentativas", `${m.tentativas}/${m.max_tentativas}`],
   ]
   return (
     <div className="flex flex-col gap-3">

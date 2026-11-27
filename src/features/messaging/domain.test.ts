@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { formatTime } from "@/features/booking/domain"
-import { DEFAULT_REMINDER_SETTINGS, channelLabel, eventLabel, inboundReasonLabel, maskPhone, normalizeReminderSettings, outboxReasonLabel, outboxStatusVariant, reminderSendAt, safeFormat, statusLabel } from "./domain"
+import { DEFAULT_REMINDER_SETTINGS, channelLabel, eventLabel, inboundReasonLabel, maskPhone, normalizeReminderSettings, outboxReasonLabel, outboxStatusVariant, reminderSendAt, safeFormat, sendLabel, sendStatus, statusLabel } from "./domain"
 
 describe("rótulos do painel de mensagens", () => {
   it("nomeia eventos e status", () => {
@@ -62,5 +62,22 @@ describe("lembrete automático", () => {
     expect(normalizeReminderSettings({ auto_confirmation: false, auto_reminder: true, lead_time_minutes: 60 }))
       .toEqual({ auto_confirmation: false, auto_reminder: true, lead_time_minutes: 60 })
     expect(normalizeReminderSettings({ lead_time_minutes: 45 }).lead_time_minutes).toBe(30)
+  })
+})
+
+// F12 (auditoria 2026-11-26): cancelamento, criação, reagendamento e conclusão entram na fila mas NÃO saem pelo WhatsApp
+// (funcionalidade não implementada). A tela não pode dizer "Na fila" para o que nunca vai sair.
+describe("o que a fila envia pelo WhatsApp (mesma regra de claim_whatsapp_outbox, 0045)", () => {
+  const m = (tipo: string, status = "pendente", max_tentativas = 5, canal = "whatsapp") => ({ tipo, status, max_tentativas, canal })
+  it("confirmação, lembretes, retorno e o link de reagendar continuam na fila", () => {
+    for (const tipo of ["reserva_confirmada", "lembrete_60min", "lembrete_24h", "reativacao_30"]) expect(sendStatus(m(tipo)), tipo).toBe("pendente")
+    expect(sendStatus(m("reserva_reagendada", "pendente", 1))).toBe("pendente")
+  })
+  it("o que não sai vira 'registro' (só pendente; enviado, cancelado e falha ficam como estão)", () => {
+    for (const tipo of ["reserva_cancelada", "reserva_criada", "atendimento_concluido"]) expect(sendStatus(m(tipo)), tipo).toBe("registro")
+    expect(sendStatus(m("reserva_reagendada", "pendente", 5))).toBe("registro")
+    expect(sendStatus(m("reserva_cancelada", "cancelado"))).toBe("cancelado")
+    expect(sendStatus(m("calendar_upsert", "pendente", 5, "google_calendar"))).toBe("pendente")
+    expect(sendLabel("registro")).toBe("Não sai pelo WhatsApp")
   })
 })

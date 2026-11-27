@@ -102,10 +102,12 @@ describe("Central de mensagens: canal, indicadores, filtros e respostas", () => 
   })
 
   it("filtra por estado do envio e diferencia 'na fila' de 'enviada'", async () => {
-    m.fetchOutbox.mockResolvedValue([{ ...row("o1", "Maria Souza"), status: "pendente" }, { ...row("o2", "João Lima"), status: "enviado" }, { ...row("o3", "Ana Reis"), status: "falhou", ultimo_erro: "x" }])
+    m.fetchOutbox.mockResolvedValue([{ ...row("o1", "Maria Souza"), tipo: "reserva_confirmada", status: "pendente" }, { ...row("o2", "João Lima"), status: "enviado" }, { ...row("o3", "Ana Reis"), status: "falhou", ultimo_erro: "x" }, { ...row("o4", "Rui Prado"), tipo: "reserva_cancelada", status: "pendente" }])
     open()
     const lista = await screen.findByRole("list", { name: "Mensagens" })
     expect(within(lista).getByRole("button", { name: /Abrir reserva de Maria Souza/ })).toHaveTextContent("Na fila")
+    // F12: o cancelamento entra na fila mas não sai pelo WhatsApp (não implementado): não é "Na fila"
+    expect(within(lista).getByRole("button", { name: /Abrir reserva de Rui Prado/ })).toHaveTextContent("Não sai pelo WhatsApp")
     expect(within(lista).getByRole("button", { name: /Abrir reserva de João Lima/ })).toHaveTextContent("Enviada")
     fireEvent.click(screen.getByRole("button", { name: "Na fila (1)" }))
     expect(screen.getByRole("button", { name: "Na fila (1)" })).toHaveAttribute("aria-pressed", "true")

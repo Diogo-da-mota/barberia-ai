@@ -14,7 +14,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/ui/dial
 import { Field, MoneyInput, StatusBadge } from "@/ui/finance"
 import { toast } from "@/ui/sonner"
 import type { InboundRow, OutboxBooking, OutboxRow } from "../api"
-import { eventLabel, inboundReasonLabel, outboxReasonLabel, outboxStatusVariant, statusLabel } from "../domain"
+import { eventLabel, inboundReasonLabel, outboxReasonLabel, outboxStatusVariant, sendStatus, statusLabel } from "../domain"
+import { refreshOperational } from "@/lib/sync"
 
 const BADGE: Record<BookingStatus, "income" | "warning" | "danger" | "default"> = {
   pendente: "warning", confirmado: "income", concluido: "default", cancelado: "danger", nao_compareceu: "danger",
@@ -47,7 +48,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  * Dados da reserva da mensagem e as ações da gestão. `variant="painel"` é o painel de detalhes da Central (desktop);
  * `"dialog"` é o pop-up (tablet e celular). A lógica e as permissões são as mesmas nos dois.
  */
-export function MessageDetail({ message, booking, shopId, tz, onClose, variant = "dialog", reply }: { message: OutboxRow; booking: OutboxBooking; shopId: string; tz: string; onClose: () => void; variant?: "dialog" | "painel"; reply?: InboundRow | null }) {
+export function MessageDetail({ message, booking, tz, onClose, variant = "dialog", reply }: { message: OutboxRow; booking: OutboxBooking; shopId: string; tz: string; onClose: () => void; variant?: "dialog" | "painel"; reply?: InboundRow | null }) {
   const queryClient = useQueryClient()
   const [panel, setPanel] = useState<Panel>(null)
   const [error, setError] = useState<string | null>(null)
@@ -64,17 +65,8 @@ export function MessageDetail({ message, booking, shopId, tz, onClose, variant =
   const canMove = canReschedule(booking)
   const canPay = !payments.isError && (booking.status === "confirmado" || booking.status === "concluido") && (aDeclarar > 0 || aConfirmar > 0)
 
-  const refresh = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["outbox", shopId] }),
-      queryClient.invalidateQueries({ queryKey: ["outbox-summary", shopId] }),
-      queryClient.invalidateQueries({ queryKey: ["booking-payments", booking.id] }),
-      queryClient.invalidateQueries({ queryKey: ["finance-report", shopId] }),
-      queryClient.invalidateQueries({ queryKey: ["payments", shopId] }),
-      queryClient.invalidateQueries({ queryKey: ["completed-bookings", shopId] }),
-      queryClient.invalidateQueries({ queryKey: ["slots"] }),
-    ])
-  }
+  // F06: pagamento, cancelamento e reagendamento daqui mudam também a Agenda, as Comissões, o Início e as Análises
+  const refresh = () => refreshOperational(queryClient)
   const fail = (e: unknown) => setError(financeErrorMessage(e) !== "Não foi possível concluir. Tente novamente." ? financeErrorMessage(e) : bookingErrorMessage(e))
 
   const accept = useMutation({
@@ -142,7 +134,7 @@ export function MessageDetail({ message, booking, shopId, tz, onClose, variant =
         <Row label="Mensagem">
           <span className="inline-flex flex-wrap items-center justify-end gap-2">
             {eventLabel(message.tipo)}
-            <StatusBadge variant={outboxStatusVariant(message.status)}>{statusLabel(message.status)}</StatusBadge>
+            <StatusBadge variant={outboxStatusVariant(sendStatus(message))}>{statusLabel(sendStatus(message))}</StatusBadge>
           </span>
           {message.ultimo_erro && <span className="block text-[13px] font-normal text-muted-foreground">{outboxReasonLabel(message.ultimo_erro)}</span>}
         </Row>
@@ -170,10 +162,7 @@ export function MessageDetail({ message, booking, shopId, tz, onClose, variant =
         <section aria-label="Reagendar" className="flex flex-col gap-3 rounded-card border border-border p-3">
           <h3 className="font-display text-lg font-semibold">Novo dia e horário</h3>
           <RescheduleForm booking={booking} tz={tz} onDone={async () => {
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: ["outbox", shopId] }),
-              queryClient.invalidateQueries({ queryKey: ["outbox-summary", shopId] }),
-            ])
+            await refreshOperational(queryClient)
             onClose()
           }} />
         </section>

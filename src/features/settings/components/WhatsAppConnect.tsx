@@ -1,4 +1,5 @@
 import { Loader2, MessageSquare, Phone, ShieldCheck, Unplug, X } from "lucide-react"
+import { formatWhatsAppNumber } from "@/lib/br"
 import { Button } from "@/ui/button"
 import type { WhatsAppConnection } from "../useWhatsAppConnection"
 
@@ -10,7 +11,6 @@ const STATE_ICON: Record<string, React.ReactNode> = {
 }
 
 /** 55 + DDD + 9 ou 8 dígitos (a Evolution às vezes devolve o número sem o 9 extra). */
-const formatNumber = (n: string) => `+${n.length === 12 ? n.replace(/(\d{2})(\d{2})(\d{4})(\d{4})/, "$1 $2 $3-$4") : n.replace(/(\d{2})(\d{2})(\d{5})(\d{4})/, "$1 $2 $3-$4")}`
 
 /** Estado vivo da instância: Não configurado, Aguardando leitura do QR, Conectado… */
 export function WhatsAppStateBadge({ connection }: { connection: WhatsAppConnection }) {
@@ -84,7 +84,7 @@ export function WhatsAppConnect({ connection, compact = false }: { connection: W
           <div className="min-w-0">
             <p className="font-medium">WhatsApp conectado</p>
             {status.profileName && <p className="truncate text-sm text-muted-foreground">{status.profileName}</p>}
-            <p className="text-sm text-muted-foreground tabular-nums">{status.number ? formatNumber(status.number) : "Número não disponível"}</p>
+            <p className="text-sm text-muted-foreground tabular-nums">{status.number ? formatWhatsAppNumber(status.number) : "Número não disponível"}</p>
           </div>
         </div>
         {!compact && (

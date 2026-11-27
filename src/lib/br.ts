@@ -30,6 +30,18 @@ export function formatPhone(text: string): string {
   return `+55 ${ddd} ${corpo}`
 }
 
+/**
+ * Número como o WhatsApp informa (código do país + DDD + número; ex.: o da instância conectada). Contas antigas vêm SEM o
+ * 9 do celular brasileiro (55 64 9329-6649). Só para exibir: celular de 8 dígitos (começa em 6–9) ganha o 9; fixo,
+ * número com 9 e estrangeiro ficam como estão. O número salvo não muda (F18).
+ */
+export function formatWhatsAppNumber(raw: string): string {
+  const d = raw.replace(/\D/g, "")
+  if (!d.startsWith("55") || (d.length !== 12 && d.length !== 13)) return `+${d}`
+  const nacional = d.slice(2)
+  return formatPhone(nacional.length === 10 && /^[6-9]/.test(nacional.slice(2)) ? `${nacional.slice(0, 2)}9${nacional.slice(2)}` : nacional)
+}
+
 export function validatePhone(text: string): boolean {
   if (!text.trim()) return true
   return /^[1-9][1-9](9\d{8}|[2-5]\d{7})$/.test(phoneDigits(text))

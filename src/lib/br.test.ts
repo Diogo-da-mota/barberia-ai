@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { PHONE_PLACEHOLDER, formatDocumento, formatPhone, isEmail, phoneDigits, validateDocumento, validatePhone } from "./br"
+import { formatWhatsAppNumber, PHONE_PLACEHOLDER, formatDocumento, formatPhone, isEmail, phoneDigits, validateDocumento, validatePhone } from "./br"
 
 describe("telefone do Brasil", () => {
   it("formata enquanto digita: +55 DD NNNN-NNNN (fixo) e +55 DD NNNNN-NNNN (celular)", () => {
@@ -77,5 +77,24 @@ describe("e-mail", () => {
     expect(isEmail("ana@exemplo.com")).toBe(true)
     expect(isEmail("")).toBe(true)
     for (const ruim of ["sem-arroba", "a@b", "a b@c.com", "@x.com"]) expect(isEmail(ruim), ruim).toBe(false)
+  })
+})
+
+// F18 (auditoria 2026-11-26): o WhatsApp informa contas antigas sem o 9 do celular (55 64 9329-6649)
+describe("formatWhatsAppNumber (só exibição)", () => {
+  it("celular brasileiro sem o 9 ganha o 9; com o 9 fica igual", () => {
+    expect(formatWhatsAppNumber("556493296649")).toBe("+55 64 99329-6649")
+    expect(formatWhatsAppNumber("5564993296649")).toBe("+55 64 99329-6649")
+  })
+  it("não mexe no que já é válido: DDD 55, número salvo e validação continuam iguais", () => {
+    expect(formatWhatsAppNumber("555591234567")).toBe("+55 55 99123-4567") // DDD 55 (RS), celular antigo
+    expect(formatWhatsAppNumber("5555991234567")).toBe("+55 55 99123-4567")
+    expect(phoneDigits("+55 64 99329-6649")).toBe("64993296649")
+    expect(validatePhone("6493296649")).toBe(false) // a regra de cadastro não aceita celular sem o 9: nada muda
+  })
+
+  it("fixo e estrangeiro não mudam", () => {
+    expect(formatWhatsAppNumber("556432345678")).toBe("+55 64 3234-5678")
+    expect(formatWhatsAppNumber("14155550123")).toBe("+14155550123")
   })
 })
