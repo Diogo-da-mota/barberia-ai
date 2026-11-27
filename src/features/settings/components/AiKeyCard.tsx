@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { KeyRound, Loader2, ShieldCheck } from "lucide-react"
+import { KeyRound, Loader2, ShieldAlert, ShieldCheck } from "lucide-react"
 import { Button } from "@/ui/button"
 import { Input } from "@/ui/input"
 import { Label } from "@/ui/label"
@@ -16,6 +16,9 @@ const PROVIDERS: { value: AiProvider; label: string; keysUrl: string }[] = [
 
 const ERRORS: Record<string, string> = {
   key_rejected: "O provedor recusou esta chave. Confira se copiou a chave inteira e se ela está ativa.",
+  key_forbidden: "A chave não tem permissão para usar o modelo da assistente. No painel do provedor, libere o uso de modelos para essa chave (ou crie uma chave sem restrição).",
+  model_unavailable: "A conta do provedor não tem acesso ao modelo da assistente.",
+  no_credit: "A conta do provedor está sem crédito. Adicione crédito no painel do provedor.",
   invalid_key: "Cole a chave inteira, sem espaços.",
   provider_unavailable: "O provedor não respondeu agora. Tente de novo em instantes.",
   not_configured: "A conexão de IA ainda não foi ativada no servidor.",
@@ -26,12 +29,14 @@ const errorText = (e: unknown, fallback: string) => ERRORS[(e as Error | null)?.
 /** Configurações › Assistente: a chave de API da barbearia (OpenAI ou Anthropic). A chave vai uma vez ao servidor, que confere, cifra e guarda; a tela só vê o final. */
 export function AiKeyCard({ shopId }: { shopId: string }) {
   const queryClient = useQueryClient()
-  const status = useQuery({ queryKey: ["ai-connection", shopId], queryFn: () => fetchAiConnection(shopId), retry: false })
+  // F07: testa a chave salva no provedor ao abrir; no máximo a cada 30 min e sem repetir ao voltar para a aba (custo)
+  const status = useQuery({ queryKey: ["ai-connection", shopId, "teste"], queryFn: () => fetchAiConnection(shopId, true), retry: false, staleTime: 30 * 60_000, refetchOnWindowFocus: false })
   const [editing, setEditing] = useState(false)
   const [provider, setProvider] = useState<AiProvider>("openai")
   const [key, setKey] = useState("")
   const done = (conexao: AiConnection) => {
     queryClient.setQueryData(["ai-connection", shopId], conexao)
+    queryClient.setQueryData(["ai-connection", shopId, "teste"], conexao)
     setEditing(false)
     setKey("")
   }
@@ -48,10 +53,18 @@ export function AiKeyCard({ shopId }: { shopId: string }) {
         <p role="alert" className="text-sm text-danger">{errorText(status.error, "Não foi possível verificar a conexão de IA agora.")}</p>
       ) : conn && !editing ? (
         <>
+          {/* F07: o estado vem do teste da chave salva (mesma chamada da Lara); sem estado, servidor antigo: só "conectada" */}
           <div className="flex items-start gap-3">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-income" aria-hidden="true" />
+            {conn.estado && conn.estado !== "ok"
+              ? <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden="true" />
+              : <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-income" aria-hidden="true" />}
             <div className="min-w-0">
-              <p className="font-medium">{label(conn.provedor)} conectada</p>
+              {conn.estado && conn.estado !== "ok" ? (
+                <div role="alert">
+                  <p className="font-medium text-danger">{label(conn.provedor)}: a chave salva não está funcionando</p>
+                  <p className="text-sm text-muted-foreground">{ERRORS[conn.estado] ?? "O provedor não respondeu ao teste agora. Tente de novo em instantes."}</p>
+                </div>
+              ) : <p className="font-medium">{label(conn.provedor)} conectada{conn.estado === "ok" ? " e funcionando" : ""}</p>}
               <p className="text-sm text-muted-foreground tabular-nums">Chave terminada em ••••{conn.final} · desde {new Date(conn.atualizado_em).toLocaleDateString("pt-BR")}</p>
             </div>
           </div>

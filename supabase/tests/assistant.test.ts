@@ -3,7 +3,7 @@
 //
 // Assistente do painel (Edge Function assistant): ferramentas só de leitura, sempre na barbearia da sessão, e o laço da OpenAI.
 import { describe, expect, it, vi } from "vitest"
-import { ProviderError, askOpenAI, runTool, systemPrompt, validHistory } from "../functions/_shared/assistant"
+import { ANTHROPIC_MODEL, OPENAI_MODEL, ProviderError, askOpenAI, probeKey, runTool, systemPrompt, validHistory } from "../functions/_shared/assistant"
 
 const LOJA = "00000000-0000-4000-8000-0000000000a1"
 const OUTRA = "00000000-0000-4000-8000-0000000000b1"
@@ -121,5 +121,44 @@ describe("laço da OpenAI (Responses API)", () => {
   it("chave recusada vira key_rejected; limite ou falta de crédito vira rate_limited", async () => {
     await expect(askOpenAI("sk-x", "i", [{ role: "user", content: "Oi" }], vi.fn(), vi.fn().mockResolvedValue(reply({}, 401)) as never)).rejects.toEqual(new ProviderError("key_rejected"))
     await expect(askOpenAI("sk-x", "i", [{ role: "user", content: "Oi" }], vi.fn(), vi.fn().mockResolvedValue(reply({}, 429)) as never)).rejects.toEqual(new ProviderError("rate_limited"))
+  })
+
+  // F07 (auditoria 2026-11-26): 401 e 403 viravam o mesmo "chave recusada"; a causa real fica em código próprio
+  it("separa chave inválida (401), sem permissão (403), modelo indisponível (404) e sem crédito (429 insufficient_quota)", async () => {
+    const ask = (status: number, body: unknown = {}) => askOpenAI("sk-x", "i", [{ role: "user", content: "Oi" }], vi.fn(), vi.fn().mockResolvedValue(reply(body, status)) as never)
+    await expect(ask(403, { error: { code: "insufficient_permissions" } })).rejects.toEqual(new ProviderError("key_forbidden"))
+    await expect(ask(404, { error: { code: "model_not_found" } })).rejects.toEqual(new ProviderError("model_unavailable"))
+    await expect(ask(429, { error: { code: "insufficient_quota" } })).rejects.toEqual(new ProviderError("no_credit"))
+    await expect(ask(500)).rejects.toEqual(new ProviderError("provider_error"))
+  })
+})
+
+describe("conferência da chave (F07): a mesma chamada e o mesmo modelo da Lara", () => {
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })
+
+  it("OpenAI: pede uma resposta curta ao modelo da Lara; ok = null, recusa = código", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(reply({ output: [] }))
+    expect(await probeKey("openai", "sk-teste", fetchFn as never)).toBeNull()
+    const [url, init] = fetchFn.mock.calls[0]
+    expect(url).toBe("https://api.openai.com/v1/responses")
+    expect(JSON.parse(init.body)).toMatchObject({ model: OPENAI_MODEL })
+    expect(await probeKey("openai", "sk-teste", vi.fn().mockResolvedValue(reply({ error: { code: "invalid_api_key" } }, 401)) as never)).toBe("key_rejected")
+    expect(await probeKey("openai", "sk-teste", vi.fn().mockResolvedValue(reply({}, 403)) as never)).toBe("key_forbidden")
+  })
+
+  it("Anthropic: Messages API com o modelo da Lara e a chave só no cabeçalho", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(reply({ content: [] }))
+    expect(await probeKey("anthropic", "sk-ant-teste", fetchFn as never)).toBeNull()
+    const [url, init] = fetchFn.mock.calls[0]
+    expect(url).toBe("https://api.anthropic.com/v1/messages")
+    expect(init.headers["x-api-key"]).toBe("sk-ant-teste")
+    expect(JSON.parse(init.body)).toMatchObject({ model: ANTHROPIC_MODEL, max_tokens: 1 })
+    expect(init.body).not.toContain("sk-ant-teste")
+    expect(await probeKey("anthropic", "sk-ant-teste", vi.fn().mockResolvedValue(reply({ error: { type: "permission_error" } }, 403)) as never)).toBe("key_forbidden")
+  })
+
+  it("provedor fora do ar não é chave recusada: lança", async () => {
+    await expect(probeKey("openai", "sk-teste", vi.fn().mockRejectedValue(new Error("rede")) as never)).rejects.toThrow()
+    await expect(probeKey("openai", "sk-teste", vi.fn().mockResolvedValue(reply({}, 503)) as never)).rejects.toThrow()
   })
 })

@@ -16,12 +16,57 @@ export const MAX_ROUNDS = 5; // consultas por pergunta (custo e tempo limitados)
 export const MAX_HISTORY = 20;
 export const LIMIT_REPLY = 'Precisei de consultas demais para responder. Tente uma pergunta mais específica.';
 export const OPENAI_MODEL = 'gpt-6-astra'; // padrão recomendado na documentação da OpenAI (nov/2026)
+export const ANTHROPIC_MODEL = 'claude-opus-5-5';
 const TIMEOUT_MS = 45_000;
 const DAY_MS = 86_400_000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Erro do provedor de IA com código para a tela: key_rejected | rate_limited | provider_error. */
+/** Erro do provedor de IA com código para a tela: key_rejected | key_forbidden | model_unavailable | no_credit | rate_limited | provider_error. */
 export class ProviderError extends Error {}
+
+/**
+ * F07: a causa real pela resposta do provedor (OpenAI e Anthropic usam os mesmos status). 401 = chave inválida ou
+ * revogada; 403 = a chave existe mas não pode usar este modelo/endpoint (chave restrita, projeto, região); 404 = o modelo
+ * não está na conta; 429 sem crédito (`insufficient_quota`) ou limite. Antes, 401 e 403 viravam o mesmo "chave recusada".
+ */
+export function providerCode(status: number, errorCode?: unknown): string {
+  if (status === 401) return 'key_rejected';
+  if (status === 403) return 'key_forbidden';
+  if (status === 404) return 'model_unavailable';
+  if (status === 429) return errorCode === 'insufficient_quota' ? 'no_credit' : 'rate_limited';
+  return 'provider_error';
+}
+const errorOf = async (res: Response) => {
+  const body = (await res.json().catch(() => null)) as { error?: { code?: unknown; type?: unknown } } | null;
+  return providerCode(res.status, body?.error?.code ?? body?.error?.type);
+};
+
+/**
+ * Confere a chave com a MESMA chamada e o MESMO modelo da Lara (resposta curtíssima): null = funciona; senão o código da
+ * recusa. Provedor fora do ar ou erro 5xx lança (não é recusa da chave). A chave só vai no cabeçalho.
+ */
+export async function probeKey(provider: 'openai' | 'anthropic', key: string, fetchFn: typeof fetch = fetch): Promise<string | null> {
+  const res = provider === 'anthropic'
+    ? await fetchFn('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: ANTHROPIC_MODEL, max_tokens: 1, messages: [{ role: 'user', content: 'ok' }] }),
+        signal: AbortSignal.timeout(15_000),
+      })
+    : await fetchFn('https://api.openai.com/v1/responses', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: OPENAI_MODEL, input: 'ok', max_output_tokens: 16, store: false }), // 16 = mínimo aceito; não guarda a resposta
+        signal: AbortSignal.timeout(15_000),
+      });
+  if (res.ok) {
+    await res.body?.cancel();
+    return null;
+  }
+  const code = await errorOf(res);
+  if (code === 'provider_error' || code === 'rate_limited') throw new Error(`provider_${res.status}`);
+  return code;
+}
 
 const DATE = { type: 'string', description: 'Data AAAA-MM-DD no fuso da barbearia' };
 const PERIOD = { type: 'object', properties: { de: DATE, ate: DATE }, required: ['de', 'ate'], additionalProperties: false };
@@ -158,10 +203,7 @@ export async function askOpenAI(key: string, instructions: string, history: Chat
       body: JSON.stringify({ model: OPENAI_MODEL, instructions, input, tools }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) {
-      await res.body?.cancel();
-      throw new ProviderError(res.status === 401 || res.status === 403 ? 'key_rejected' : res.status === 429 ? 'rate_limited' : 'provider_error');
-    }
+    if (!res.ok) throw new ProviderError(await errorOf(res));
     const output = ((await res.json()) as { output?: OpenAIItem[] }).output ?? [];
     const calls = output.filter((o) => o.type === 'function_call');
     if (calls.length === 0) {

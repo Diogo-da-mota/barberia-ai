@@ -10,8 +10,11 @@ import { askAssistant, fetchAiConnection, type ChatMessage } from "../ai-api"
 
 const ERRORS: Record<string, string> = {
   no_key: "Conecte uma chave de IA para conversar com a Lara.",
-  key_rejected: "O provedor recusou a chave salva. Troque a chave em Configurações › Assistente.",
-  rate_limited: "O provedor limitou o uso agora ou a conta está sem crédito. Tente mais tarde.",
+  key_rejected: "O provedor recusou a chave salva (inválida ou revogada). Troque a chave em Configurações › Assistente.",
+  key_forbidden: "A chave salva não tem permissão para usar o modelo da assistente. Libere o uso de modelos no painel do provedor ou troque a chave.",
+  model_unavailable: "A conta do provedor não tem acesso ao modelo da assistente.",
+  no_credit: "A conta do provedor de IA está sem crédito. Adicione crédito no painel do provedor.",
+  rate_limited: "O provedor limitou o uso agora. Tente mais tarde.",
   provider_error: "O provedor de IA não respondeu. Tente de novo.",
   forbidden: "Só o proprietário e o gerente usam a Lara.",
 }
@@ -32,7 +35,7 @@ const BUBBLE = "max-w-[85%] whitespace-pre-wrap px-3.5 py-2.5 text-sm leading-re
  */
 export function AssistantChat({ shopId, className, onClose }: { shopId: string; className?: string; onClose?: () => void }) {
   const queryClient = useQueryClient()
-  const connection = useQuery({ queryKey: ["ai-connection", shopId], queryFn: () => fetchAiConnection(shopId), retry: false }) // mesmo cache do AiKeyCard
+  const connection = useQuery({ queryKey: ["ai-connection", shopId], queryFn: () => fetchAiConnection(shopId), retry: false }) // só o que está salvo: não chama o provedor
   const { data: messages } = useQuery<ChatMessage[]>({ queryKey: chatKey(shopId), queryFn: () => [], initialData: [], staleTime: Infinity, gcTime: Infinity })
   const [text, setText] = useState("")
   const ask = useMutation({

@@ -52,4 +52,32 @@ describe("Configurações › Assistente › Conexão de IA", () => {
     await waitFor(() => expect(api.removeAiKey).toHaveBeenCalledWith("loja-1"))
     expect(await screen.findByLabelText("Chave da API")).toBeInTheDocument()
   })
+
+  // F07: o card mostra o estado real da chave (teste feito ao abrir), não só que existe uma chave salva
+  it("chave salva que o provedor recusa: não diz 'conectada', explica a causa e oferece trocar", async () => {
+    api.fetchAiConnection.mockResolvedValue({ ...conectada, provedor: "openai", estado: "key_forbidden" })
+    renderCard()
+    expect(await screen.findByText(/não está funcionando/i)).toBeInTheDocument()
+    expect(screen.getByText(/não tem permissão/i)).toBeInTheDocument()
+    expect(screen.queryByText(/OpenAI conectada/)).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Trocar chave" })).toBeInTheDocument()
+  })
+
+  it("chave que respondeu ao teste: conectada e funcionando", async () => {
+    api.fetchAiConnection.mockResolvedValue({ ...conectada, estado: "ok" })
+    renderCard()
+    expect(await screen.findByText("Anthropic conectada e funcionando")).toBeInTheDocument()
+  })
+
+  // Custo: só este card testa a chave no provedor (uma chamada paga, curtíssima), e não repete a cada foco na aba
+  it("testa a chave salva ao abrir (verificar), sem repetir ao voltar para a aba", async () => {
+    api.fetchAiConnection.mockResolvedValue({ ...conectada, estado: "ok" })
+    renderCard()
+    await screen.findByText("Anthropic conectada e funcionando")
+    expect(api.fetchAiConnection).toHaveBeenCalledWith("loja-1", true)
+    window.dispatchEvent(new Event("focus"))
+    document.dispatchEvent(new Event("visibilitychange"))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(api.fetchAiConnection).toHaveBeenCalledTimes(1)
+  })
 })

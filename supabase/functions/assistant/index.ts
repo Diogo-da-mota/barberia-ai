@@ -4,7 +4,7 @@
  * 1. A sessão é conferida (requireBarbershopManagement) antes de tudo: a barbearia é a da pessoa logada, nunca a que a IA disser.
  * 2. Usa a chave de IA salva da barbearia (ai_credentials, cifrada, migration 0024); sem chave → 409 no_key.
  * 3. As ferramentas (só leitura, _shared/assistant.ts) rodam com o token de quem pediu: RLS e checagens do banco valem.
- * Erros do provedor → 502 { error: key_rejected | rate_limited | provider_error }.
+ * Erros do provedor → 502 { error: key_rejected | key_forbidden | model_unavailable | no_credit | rate_limited | provider_error } (F07).
  */
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
@@ -13,7 +13,7 @@ import { corsHeaders, handleCors } from '../_shared/cors.ts';
 import { AuthError, requireBarbershopManagement } from '../_shared/auth.ts';
 import { UUID_RE } from '../_shared/image.ts';
 import { decryptSecret } from '../_shared/secret.ts';
-import { LIMIT_REPLY, MAX_ROUNDS, ProviderError, TOOLS, askOpenAI, loadShop, runTool, systemPrompt, validHistory, type ChatMessage, type RunTool } from '../_shared/assistant.ts';
+import { ANTHROPIC_MODEL, LIMIT_REPLY, MAX_ROUNDS, ProviderError, TOOLS, askOpenAI, providerCode, loadShop, runTool, systemPrompt, validHistory, type ChatMessage, type RunTool } from '../_shared/assistant.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -26,7 +26,7 @@ async function askAnthropic(key: string, system: string, history: ChatMessage[],
   try {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const response = await client.beta.messages.create({
-        model: 'claude-opus-5-5',
+        model: ANTHROPIC_MODEL,
         max_tokens: 16000,
         system,
         tools: tools as Anthropic.Beta.BetaTool[],
@@ -47,8 +47,7 @@ async function askAnthropic(key: string, system: string, history: ChatMessage[],
     }
     return LIMIT_REPLY;
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) throw new ProviderError('key_rejected');
-    if (err instanceof Anthropic.RateLimitError) throw new ProviderError('rate_limited');
+    if (err instanceof Anthropic.APIError && err.status) throw new ProviderError(providerCode(err.status, (err.error as { error?: { type?: unknown } } | undefined)?.error?.type));
     if (err instanceof Anthropic.APIError || err instanceof Anthropic.APIConnectionError) throw new ProviderError('provider_error');
     throw err;
   }

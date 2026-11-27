@@ -3,7 +3,7 @@ import { functionError } from "./whatsapp-api"
 
 export type AiProvider = "openai" | "anthropic"
 /** O que o navegador sabe da chave: nunca a chave, só o provedor, os 4 últimos caracteres e a data (Edge Function ai-credentials). */
-export type AiConnection = { provedor: AiProvider; final: string; atualizado_em: string } | null
+export type AiConnection = { provedor: AiProvider; final: string; atualizado_em: string; estado?: string } | null
 
 async function call(body: Record<string, unknown>): Promise<AiConnection> {
   const { data, error } = await supabase.functions.invoke("ai-credentials", { body })
@@ -11,7 +11,11 @@ async function call(body: Record<string, unknown>): Promise<AiConnection> {
   return (data as { conexao: AiConnection }).conexao
 }
 
-export const fetchAiConnection = (shopId: string) => call({ barbearia: shopId })
+/**
+ * `verificar`: o servidor testa a chave salva com a mesma chamada da Lara (uma chamada paga, curtíssima) e devolve
+ * `estado` ('ok' ou o código da recusa). Só o card de Configurações pede; o chat lê só o que está salvo (sem custo).
+ */
+export const fetchAiConnection = (shopId: string, verificar = false) => call(verificar ? { barbearia: shopId, verificar } : { barbearia: shopId })
 export const saveAiKey = (shopId: string, provedor: AiProvider, chave: string) => call({ barbearia: shopId, provedor, chave })
 export const removeAiKey = (shopId: string) => call({ barbearia: shopId, remover: true })
 

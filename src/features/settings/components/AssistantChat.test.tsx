@@ -46,7 +46,7 @@ describe("Configurações › Assistente › chat", () => {
 
   it("erro do provedor: explica e devolve a pergunta ao campo", async () => {
     api.fetchAiConnection.mockResolvedValue(conectada)
-    api.askAssistant.mockRejectedValue(new Error("rate_limited"))
+    api.askAssistant.mockRejectedValue(new Error("no_credit")) // F07: sem crédito tem código próprio (antes junto com o limite)
     renderChat()
     await screen.findByLabelText("Pergunta para a Lara")
     ask("Faturamento do mês?")
@@ -76,5 +76,14 @@ describe("Configurações › Assistente › chat", () => {
     await waitFor(() => expect(api.askAssistant).toHaveBeenCalledWith("loja-1", [{ role: "user", content: "Quais os agendamentos de hoje?" }]))
     expect(await screen.findByText("Hoje há 2 reservas.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Agenda de hoje" })).not.toBeInTheDocument() // atalhos só na conversa vazia
+  })
+
+  // Custo: o chat só lê o que está salvo (sem chamar o provedor); o teste da chave fica no card de Configurações
+  it("abrir a conversa não testa a chave no provedor", async () => {
+    api.fetchAiConnection.mockResolvedValue(conectada)
+    renderChat()
+    await screen.findByLabelText("Pergunta para a Lara")
+    expect(api.fetchAiConnection).toHaveBeenCalledWith("loja-1")
+    expect(api.fetchAiConnection).not.toHaveBeenCalledWith("loja-1", true)
   })
 })
