@@ -809,6 +809,23 @@ Não abertos: 8 que exigem estar sem sessão ou um link de e-mail (`/painel/cria
 - **Validação:** 1398/1398, tsc, eslint 0 erros, build.
 - **Commits:** 12 commits locais (11 de código, cada um compila sozinho, mais a documentação), sem push.
 
+## Encerramento técnico (2026-11-27, autorizado)
+
+- [x] **0057:** `supabase/aplicar/diferenca-0057-resumo-saida.sql` aplicada. `get_leave_summary` agora desconta
+  `repassado_centavos`; md5 do código igual ao da migration; 1 versão; `security definer`; só `authenticated` executa.
+- [x] **Webhook:** `evolution-webhook` v6 publicada (`--no-verify-jwt`, como a v5). A v5 baixada era idêntica ao código
+  anterior a `80d8d65`; a única diferença publicada são as 163 linhas mortas removidas, e os `_shared` são iguais.
+  GET → 405, POST sem segredo → 401. Nenhum envio novo: `outbox-worker` intocado, fila vazia.
+- [x] **Logs:**
+  - Vercel: 283 requisições em 12 h, nenhuma ≥ 400; produção segue `barberia-dd2xkmqrc`.
+  - Supabase: 4 rotinas sem falha em 7 dias; fila sem pendentes nem falhas; 0 sinais antigos; 0 eventos recebidos sem
+    tratamento; nenhuma consulta longa ou trava.
+- [x] **Segredos da Vercel:** são 13 (as 9 listadas + `S3_REGION`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`,
+  `S3_SECRET_ACCESS_KEY`), nenhum usado. Mantidos.
+- [x] **Push sem produção:** a Vercel está ligada ao GitHub com produção = `main`. `git.deploymentEnabled` no
+  `vercel.json` (`2ea5ccc`) impede a prévia da landing Ordem nesta branch. Sem merge na `main`.
+- [x] **Commits e push:** `2ea5ccc` e a documentação, enviados com os 12 anteriores para `origin/seguranca/auditoria-run-2`.
+
 ## Achados
 
 ### F01 — Login Google em produção volta para localhost · P0

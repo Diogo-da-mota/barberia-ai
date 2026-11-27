@@ -36,10 +36,11 @@ bloqueio e regras (0065).
   antigo esperado); **nenhuma 4xx/5xx**. Sem funções serverless (site estático): não há logs de execução.
 - Build: ok; avisos inofensivos do npm; bundle de 1,49 MB (428 KB gzip) num arquivo só.
 - Bundle publicado sem segredos (sem URL de banco, service role, segredo do Google etc.).
-- **Achado:** 9 variáveis de servidor configuradas e não usadas pelo app (`DATABASE_URL`, `GOOGLE_CLIENT_ID`,
-  `GOOGLE_CLIENT_SECRET`, `NEXT_AUTH_SECRET`, `NEXTAUTH_URL`, `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`,
-  `EVOLUTION_WEBHOOK_SECRET`, `WORKER_SECRET`) — não vão para o navegador, mas são segredos guardados sem
-  necessidade. Remover no painel da Vercel (decisão do proprietário).
+- **Achado (conferido no encerramento, seção 17):** 13 variáveis de servidor configuradas e não usadas — as 9 já
+  listadas (`DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NEXT_AUTH_SECRET`, `NEXTAUTH_URL`,
+  `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `EVOLUTION_WEBHOOK_SECRET`, `WORKER_SECRET`) e mais 4 que tinham ficado
+  de fora (`S3_REGION`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`). Não vão para o navegador, mas
+  são segredos guardados sem necessidade. **Não removidas** (decisão do proprietário).
 
 ## 4. Supabase
 
@@ -53,15 +54,14 @@ bloqueio e regras (0065).
   "ignoradas" (sem texto nem telefone; não afetam o limite por minuto).
 - Órfãos: só o lançamento de R$ 100 de 07/11 no razão (anterior à auditoria; mantido como histórico).
 - **Não acessível pela CLI v3:** logs de Auth, Edge Functions e banco e os Advisors oficiais (painel).
-- **Achado:** a 0057 já estava aplicada (fora desta auditoria); só `get_leave_summary` está na versão antiga (sem repasse
-  parcial). Diferença pronta: `supabase/aplicar/diferenca-0057-resumo-saida.sql` (aguarda autorização).
+- **Achado:** a 0057 já estava aplicada (fora desta auditoria); só `get_leave_summary` estava na versão antiga (sem
+  repasse parcial). **Corrigido em 2026-11-27** com `supabase/aplicar/diferenca-0057-resumo-saida.sql` (seção 17).
 
 ## 5. Erros corrigidos × ainda existentes
 
 - Corrigidos e no ar: todos os da seção 1, exceto os itens abaixo.
-- **Ainda existentes:** `get_leave_summary` (0057) sem repasse parcial em produção (0 comissões hoje: sem efeito);
-  `evolution-webhook` em produção ainda tenta gravar em tabelas inexistentes (~100 consultas falhas/dia, sem dano;
-  correção no código, aguarda publicar a função); chave da Lara recusada pela OpenAI (401).
+- **Ainda existentes:** chave da Lara recusada pela OpenAI (401). A `get_leave_summary` (0057) e o código morto do
+  `evolution-webhook` foram corrigidos em produção no encerramento (seção 17).
 
 ## 6. Migrations
 
@@ -93,7 +93,7 @@ bloqueio e regras (0065).
 ## 8. Segurança
 
 RLS em todas as tabelas, funções com `search_path` fixo, visitante sem acesso a dados, CSP valendo (com o WebSocket
-só do projeto), bundle sem segredos, chaves de IA cifradas no servidor, testes sem rede. Pendente: remover as 9
+só do projeto), bundle sem segredos, chaves de IA cifradas no servidor, testes sem rede. Pendente: remover as 13
 variáveis de servidor não usadas da Vercel.
 
 ## 9. Desempenho
@@ -118,11 +118,11 @@ respostas "ignoradas" do WhatsApp.
 3. Responder SIM/NÃO a um lembrete real; conferir em Mensagens.
 4. Conferir o painel num celular e a máscara do cadastro sem sessão aberta.
 5. Acompanhar o primeiro atendimento real pago e repassado.
-6. Remover as 9 variáveis de servidor não usadas da Vercel.
-7. Autorizar: `diferenca-0057-resumo-saida.sql`, publicar a `evolution-webhook`, publicar a landing Ordem, push.
+6. Remover as 13 variáveis de servidor não usadas da Vercel (lista na seção 3).
+7. Autorizar a publicação da landing Ordem e o merge na `main` (0057, webhook e push já feitos: seção 17).
 8. Escolher o provedor de cobrança, criar a conta sandbox e aprovar preços/ativação.
 
-## 12. Commits (branch `seguranca/auditoria-run-2`, sem push)
+## 12. Commits (branch `seguranca/auditoria-run-2`, enviada ao GitHub em 2026-11-27)
 
 | Hash | Commit |
 |---|---|
@@ -137,7 +137,9 @@ respostas "ignoradas" do WhatsApp.
 | `32d6b4c` | fix(ui): aviso do formulário de serviço some ao corrigir e máscara no cadastro (F14, F19) |
 | `a44d819` | test: testes nunca acessam a rede |
 | `9aa77e3` | feat(branding): identidade visual Ordem e nova landing (não publicada) |
-| (último) | docs(audit): plano, relatórios, evidências e preparação comercial |
+| `900a05f` | docs(audit): plano, relatórios, evidências e preparação comercial |
+| `2ea5ccc` | chore(vercel): sem prévia automática da branch de auditoria |
+| (último) | docs: encerramento técnico (0057, webhook, logs, segredos e push) |
 
 Os arquivos que misturavam marca e auditoria (`Shell.tsx`, `Shell.test.tsx`, `Home.tsx`, `PublicShop.tsx`) entraram
 primeiro na versão publicada (só auditoria) e depois, no commit da marca, com o restante.
@@ -147,11 +149,13 @@ primeiro na versão publicada (só auditoria) e depois, no commit da marca, com 
 Todas as alterações do aplicativo estão versionadas. Ficaram fora, de propósito: `.agents/`, `skills-lock.json` e as
 pastas `.aider-desk/`, `.continue/`, `.cortex/`, `.kimchi/`, `.trae/`, `skills/` (configuração local das ferramentas de
 agente do proprietário; as pastas estão vazias ou são atalhos). Nenhum `.env`, cache, `node_modules` ou `dist`.
+A branch `seguranca/auditoria-run-2` foi enviada ao GitHub (igual à local, 14 commits depois de `ded7cb8`); a `main`
+não foi alterada.
 
 ## 14. Produção × repositório
 
-- No repositório e **não** em produção: a marca e a landing Ordem (`9aa77e3`); a limpeza do `evolution-webhook`
-  (função não publicada); a trava de rede (só testes); a diferença da 0057; a documentação.
+- No repositório e **não** em produção: a marca e a landing Ordem (`9aa77e3`); a trava de rede (só testes); a
+  documentação. O `evolution-webhook` (v6) e a `get_leave_summary` estão em produção desde 2026-11-27.
 - Front em produção (`barberia-dd2xkmqrc`) = código dos commits até `32d6b4c`, sem a marca.
 
 ## 15. Publicação e reversão
@@ -162,7 +166,9 @@ agente do proprietário; as pastas estão vazias ou são atalhos). Nenhum `.env`
   `supabase/aplicar/reverter-*.sql` (a da 0062 recusa se houver repasse parcial).
 - Funções: `supabase functions deploy <nome> --use-api --remote=hbkbdqctelembzqiptpi --yes`; reverter publicando a
   versão do commit anterior.
-- Push: só com autorização (dispara deploy automático na Vercel).
+- Push: a Vercel está ligada ao GitHub com produção = `main`. Push em outra branch gera só prévia; a
+  `seguranca/auditoria-run-2` não gera nenhuma (`git.deploymentEnabled`, `2ea5ccc`). Merge na `main` publica: só com
+  autorização.
 
 ## 16. Prontidão
 
@@ -170,3 +176,25 @@ agente do proprietário; as pastas estão vazias ou são atalhos). Nenhum `.env`
 com dados coerentes, sincronização ao vivo e isolamento comprovado. **Ainda não para comercialização aberta:** faltam
 cobrança real, SMTP próprio, validação dos e-mails, a chave da Lara e (desejável) os avisos de cancelamento e
 reagendamento pelo WhatsApp.
+
+## 17. Encerramento técnico (2026-11-27, autorizado)
+
+| Item | Resultado |
+|---|---|
+| Correção da 0057 | `diferenca-0057-resumo-saida.sql` aplicada. `get_leave_summary` com repasse parcial; código idêntico ao da migration (md5); 1 versão; `security definer`; `authenticated` executa e visitante não. Testes de saída e exclusão: ok. |
+| Webhook do WhatsApp | `evolution-webhook` v6 (`verify_jwt` desligado, confere o próprio segredo). A v5 baixada = código antes de `80d8d65`; só saíram as 163 linhas que gravavam em tabelas inexistentes. GET 405, POST sem segredo 401. Nenhum disparo novo (worker e fila intocados). |
+| Logs da Vercel | 283 requisições em 12 h (200, 304 e um 308), nenhuma ≥ 400; produção `barberia-dd2xkmqrc`; sem funções serverless. |
+| Logs/estado do Supabase | 4 rotinas sem falha (24 h e 7 dias); fila 0 pendente / 0 falha; 0 sinais antigos; 0 eventos recebidos sem tratamento; nenhuma consulta longa ou trava. A CLI v3 não lê os logs das Edge Functions (só o painel). |
+| Segredos da Vercel | 13 variáveis de servidor, nenhuma usada (detalhes abaixo). **Mantidas**, sem ler valores. |
+| Push | A Vercel está ligada ao GitHub com produção = `main`; push em outra branch não publica produção. `git.deploymentEnabled` (`2ea5ccc`) impede até a prévia desta branch, então a landing Ordem não foi montada. Sem merge na `main`. |
+
+**Por que as 13 variáveis não são usadas:**
+- O site é estático (Vite, que expõe ao código só `VITE_*`). Não há pasta `api/`, funções da Vercel nem integração
+  instalada (`vercel integration list` vazio).
+- No histórico do Git, os nomes só aparecem num comentário do `.env.example` e na nota do workflow do n8n.
+- `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `EVOLUTION_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e
+  `WORKER_SECRET` existem também como segredos **do Supabase**, que é de onde as Edge Functions leem. O n8n tem a sua
+  própria credencial. As cópias na Vercel não são lidas por ninguém.
+- `DATABASE_URL`, `NEXT_AUTH_SECRET`, `NEXTAUTH_URL`, `S3_REGION`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID` e
+  `S3_SECRET_ACCESS_KEY` não aparecem em nenhum código. As fotos vão ao S3 pela função `media`, com os segredos do
+  Supabase.
