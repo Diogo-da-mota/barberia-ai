@@ -13,7 +13,7 @@ Status possíveis: pendente · em execução · concluída · bloqueada.
 | 2 | Restabelecer a Lara | chave válida e respostas com dados reais | 8 cenários respondidos com dados e permissões corretas | chave nova (proprietário) | bloqueada (chave) |
 | 3 | SMTP e autenticação | e-mails confiáveis | cadastro, confirmação, recuperação e link expirado validados com SMTP próprio | domínio + contratar provedor + DNS | bloqueada (domínio e conta) |
 | 4 | Finalizar WhatsApp | avisos de cancelamento, reagendamento e conclusão | sem duplicar, sem enviar antigo, desligado por padrão, testes | aplicar 0066 + publicar + aprovar textos | código pronto (aguarda autorização) |
-| 5 | Cobrança e assinaturas | assinatura paga pelo provedor, validada no servidor | checkout sandbox, webhook autenticado, estados corretos | escolha do provedor, sandbox, preços | pendente |
+| 5 | Cobrança e assinaturas | assinatura paga pelo provedor, validada no servidor | checkout sandbox, webhook autenticado, estados corretos | escolha do provedor, sandbox, preços | aguarda escolha do provedor |
 | 6 | Landing Ordem | revisar a landing existente | sem promessa falsa, responsiva, SEO, links | autorização para publicar | pendente |
 | 7 | Onboarding | proprietário começa sozinho | jornada de 12 passos sem obstáculo comprovado | — | pendente |
 | 8 | Validação comercial | ponta a ponta com sandbox | fluxos novos + integrações validados, dados fictícios removidos | etapas 2–5 | pendente |
@@ -257,3 +257,56 @@ foi enviado e nada mudou em produção.
 - aprovar os dois textos;
 - indicar o número de teste autorizado;
 - responder SIM/NÃO a um lembrete real (pendência anterior).
+
+---
+
+## Etapa 5 — Cobrança e assinaturas
+
+**Status:** análise e recomendação prontas; **aguarda a escolha do provedor** (a integração específica não foi escrita).
+
+**Já existe no banco (reutilizar, testado em `planos.test.ts` e `assinatura-sem-cobranca.test.ts`):**
+- `plans` com `comercial = false` em todos, e o teste vencido não bloqueia (0058);
+- `subscriptions` (uma por barbearia, estados `trial | ativa | inadimplente | suspensa | cancelada`, `provider`,
+  `provider_ref`, `periodo_fim`);
+- `billing_events` + `apply_billing_event` (só `service_role`): idempotente por `(provider, event_id)`, ignora evento
+  fora de ordem, `downgrade_blocked`;
+- `private.subscription_allows`, que bloqueia reserva nova e profissional ativo sem apagar nada (o histórico fica);
+- `get_plan_usage`, o aviso do painel e "Agendamento indisponível" na página pública (0059).
+
+**Comparação** (condições públicas de 11/2026; confirmar na contratação):
+
+| | Asaas | Mercado Pago | Stripe |
+|---|---|---|---|
+| Recorrência | assinatura com Pix, boleto ou cartão | `preapproval` só com cartão ou saldo MP | Billing com cartão; Pix recorrente anunciado em 04/2026, mas a própria documentação ainda se contradiz |
+| Pix Automático | sim, sem custo extra (exige CNPJ ativo há 6 meses) | não na API de assinaturas | em implantação |
+| Taxas publicadas | Pix/boleto cerca de R$ 1,99 (promoção R$ 0,99 por 3 meses); cartão cerca de 2,99% + R$ 0,49 | cartão cerca de 4,49% (página sem data) | sem tabela oficial nas buscas; IOF por cobrança no Pix recorrente |
+| Sandbox | sim (`sandbox.asaas.com`) | sim (usuários de teste) | sim (modo teste) |
+| Webhook | eventos de pagamento e assinatura, com token próprio no cabeçalho | Webhooks/IPN | assinatura HMAC |
+| Encaixe no projeto | eventos mapeiam direto em `apply_billing_event` | sem Pix recorrente: pior para barbearias | melhor fora do Brasil; mais peças para Pix e boleto |
+
+**Recomendação: Asaas.** Os clientes são barbearias brasileiras, e o Asaas é o único dos três com Pix, boleto e cartão
+na mesma assinatura e com Pix Automático já disponível. Tem as menores taxas publicadas para Pix e boleto e um sandbox
+completo. Os eventos dele traduzem quase 1:1 para o que o banco já entende:
+- confirmado/recebido → `ativada`/`renovada`;
+- vencido → `pagamento_falhou`;
+- assinatura removida → `cancelada`;
+- pago depois de vencido → `reativada`.
+
+Mercado Pago fica atrás por não ter Pix na assinatura. Stripe só compensa se houver clientes fora do Brasil.
+
+**Plano depois da escolha (mínimo):**
+1. Edge Function `billing-webhook` (sem JWT; token conferido com `safeEqual`): traduz o evento e chama
+   `apply_billing_event`, que já é idempotente.
+2. Edge Function `billing-checkout` (só gestão): cria cliente e assinatura no provedor, devolve o link de pagamento e
+   grava `provider_ref`. A liberação **nunca** vem do retorno do checkout: só do webhook validado.
+3. Mais › Plano: "Assinar" ou "Regularizar pagamento" chamando o checkout; o estado vem da `subscriptions`.
+4. Testes: tradução de eventos, evento repetido, fora de ordem, recusado, vencido, cancelado, reativado e token
+   inválido; ponta a ponta só no sandbox.
+5. Nenhum dado de cartão passa pelo app (página do provedor). `comercial = true` e preços só com aprovação.
+
+**Decisões do proprietário:**
+- escolher o provedor;
+- criar a conta sandbox e gravar as chaves de teste com `! supabase secrets set …` (nunca no chat);
+- definir preços por plano, período de teste e carência da inadimplência.
+
+**Commit:** este registro (`docs(billing)`). **Produção:** nada alterado.
