@@ -11,7 +11,7 @@ Status possíveis: pendente · em execução · concluída · bloqueada.
 |---|---|---|---|---|---|
 | 1 | Infraestrutura e segurança | Vercel e Supabase sem erros; segredos sem uso identificados | logs e rotinas sem falha; webhook v6 com evento real; lista de remoção pronta | autorização para remover | concluída (remoção aguarda autorização) |
 | 2 | Restabelecer a Lara | chave válida e respostas com dados reais | 8 cenários respondidos com dados e permissões corretas | chave nova (proprietário) | bloqueada (chave) |
-| 3 | SMTP e autenticação | e-mails confiáveis | cadastro, confirmação, recuperação e link expirado validados com SMTP próprio | contratar provedor + DNS | pendente |
+| 3 | SMTP e autenticação | e-mails confiáveis | cadastro, confirmação, recuperação e link expirado validados com SMTP próprio | domínio + contratar provedor + DNS | bloqueada (domínio e conta) |
 | 4 | Finalizar WhatsApp | avisos de cancelamento, reagendamento e conclusão | sem duplicar, sem enviar antigo, desligado por padrão, testes | aprovação de textos e ativação | pendente |
 | 5 | Cobrança e assinaturas | assinatura paga pelo provedor, validada no servidor | checkout sandbox, webhook autenticado, estados corretos | escolha do provedor, sandbox, preços | pendente |
 | 6 | Landing Ordem | revisar a landing existente | sem promessa falsa, responsiva, SEO, links | autorização para publicar | pendente |
@@ -126,3 +126,67 @@ horários, faturamento com permissão conferida no banco, histórico, prompt com
 8. Isolamento: com duas barbearias, a resposta só traz dados da barbearia ativa; o barbeiro não vê faturamento.
 
 **Commit:** só este registro (`docs(ai)`). **Produção:** nada alterado.
+
+---
+
+## Etapa 3 — SMTP e autenticação
+
+**Status:** bloqueada para envio real (falta domínio e conta no provedor). Parte local concluída.
+
+**Bloqueio essencial comprovado:** hoje o Auth usa o SMTP padrão do Supabase, que **só entrega a endereços da equipe
+do projeto** (desde 26/09/2024; os demais recebem `email_address_not_authorized`) e manda no máximo 2 e-mails por
+hora, sem garantia de entrega. Um proprietário ou cliente real que se cadastra com e-mail e senha **não recebe a
+confirmação**; o login com Google funciona. Sem SMTP próprio não há venda aberta.
+
+**Também falta um domínio da Ordem:** a Vercel só tem `agendaphoto.com.br` e `paceram.com.br` (outros projetos) e a
+produção roda em `barberia-ai.vercel.app`. Remetente próprio com SPF/DKIM/DMARC exige domínio próprio.
+
+**Comparação (preços em US$, a conferir na contratação):**
+
+| Provedor | Custo inicial | Limite | Integração | Observação |
+|---|---|---|---|---|
+| **Resend** (recomendado no piloto) | grátis | 100/dia (cerca de 3 mil/mês; uma fonte de 11/2026 diz 2 mil); Pro cerca de US$ 20/mês (50 mil) | SMTP `smtp.resend.com:465`, usuário `resend`, senha = chave da API | o script do projeto já confere o DKIM dela; DNS simples |
+| Amazon SES (quando crescer) | US$ 0,10 por mil (contas novas desde 07/2026 entram no plano Essentials, cerca de US$ 0,16 por mil) | sem teto prático depois de sair do sandbox | credencial SMTP do IAM | já existe conta AWS (S3); pedir saída do sandbox |
+| Brevo | grátis | 300/dia, dividido com marketing; Starter cerca de US$ 9/mês | SMTP | sem vantagem sobre a Resend para e-mail de login |
+
+**Preparado (o proprietário executa; senhas e chaves só nos painéis):**
+1. Registrar um domínio da Ordem (ex.: `.com.br` no Registro.br) e apontar os nameservers para a Vercel, como os outros
+   dois.
+2. Criar a conta na Resend, adicionar o domínio e copiar os registros que ela mostrar. Com os nameservers na Vercel, eu
+   crio os registros DNS com `vercel dns add` (com autorização):
+   - MX `send` → `feedback-smtp.<região>.amazonses.com` (prioridade 10);
+   - TXT `send` → `v=spf1 include:amazonses.com ~all` (SPF);
+   - TXT `resend._domainkey` → chave DKIM da Resend;
+   - TXT `_dmarc` → `v=DMARC1; p=none; rua=mailto:dmarc@<domínio>` (passar a `p=quarantine` depois de 2–4 semanas
+     sem falhas).
+3. Supabase › Authentication › Emails › **SMTP Settings**: ativar; host `smtp.resend.com`, porta 465, usuário
+   `resend`, senha = chave da Resend (colar no painel), remetente `nao-responda@<domínio>`, nome **Ordem**.
+4. Supabase › Authentication › **Rate Limits**: e-mails por hora = 30 (padrão com SMTP próprio; cabe no limite
+   diário da Resend grátis); subir junto com o plano.
+5. Modelos (já em Ordem, link `token_hash` que vale em qualquer navegador): `! python3
+   supabase/email-templates/configurar_templates.py --verificar` (diagnóstico sem alterar) e depois sem `--verificar`
+   para aplicar.
+6. Links: Site URL e Redirect URLs já aceitam `https://barberia-ai.vercel.app/auth/callback**`. Se o app mudar para o
+   domínio novo (Etapas 6/9), incluir `https://<domínio>/auth/callback**`, trocar o Site URL e o segredo `APP_URL`.
+
+**Erros e limites no front:** já existiam mensagens para limite de envio (`over_email_send_rate_limit`,
+`over_request_rate_limit`), e-mail não confirmado e link vencido (`otp_expired` → "link expirado"). **Corrigido:**
+`email_address_not_authorized` (destinatário recusado pelo SMTP padrão) caía na mensagem genérica; agora diz que o
+e-mail de confirmação não pôde ser enviado e sugere o Google.
+
+**Testes:** TDD (falhou antes, passa depois); `src/features/auth`: 5 arquivos, 127/127; ESLint limpo.
+
+**Validação depois do SMTP** (só com endereços de teste autorizados pelo proprietário, ex.: apelidos `+teste` do
+e-mail dele):
+1. cadastro de proprietário;
+2. cadastro de cliente na porta da barbearia;
+3. confirmação de e-mail aberta em outro navegador;
+4. login depois da confirmação;
+5. recuperação de senha;
+6. link vencido (pedir dois e usar o primeiro);
+7. máscara de telefone no cadastro;
+8. navegador sem sessão.
+
+**Commit:** `feat(auth)`. **Produção:** nada alterado (a mensagem nova sai na próxima publicação do front).
+**Ações do proprietário:** escolher o domínio, criar a conta na Resend, colar a chave no painel do Supabase e
+autorizar a criação dos registros DNS.

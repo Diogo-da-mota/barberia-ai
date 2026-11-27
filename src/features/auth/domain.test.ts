@@ -126,6 +126,8 @@ describe("authErrorMessage", () => {
   it.each([
     ["invalid_credentials", "Email ou senha incorretos."],
     ["over_email_send_rate_limit", "Muitos emails enviados em pouco tempo. Aguarde alguns minutos e tente de novo."],
+    // SMTP padrão do Supabase só entrega à equipe do projeto (Etapa 3 do plano comercial)
+    ["email_address_not_authorized", "Não conseguimos enviar o email de confirmação agora. Entre com o Google ou tente mais tarde."],
   ])("traduz %s", (code, message) => {
     expect(authErrorMessage({ code })).toBe(message)
   })

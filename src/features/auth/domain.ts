@@ -153,6 +153,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   email_address_invalid: "Este email não é aceito. Use outro endereço.",
   over_email_send_rate_limit: "Muitos emails enviados em pouco tempo. Aguarde alguns minutos e tente de novo.",
   over_request_rate_limit: "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.",
+  email_address_not_authorized: "Não conseguimos enviar o email de confirmação agora. Entre com o Google ou tente mais tarde.",
   session_expired: "Sua sessão expirou. Peça um novo link.",
   session_not_found: "Sua sessão expirou. Peça um novo link.",
 }

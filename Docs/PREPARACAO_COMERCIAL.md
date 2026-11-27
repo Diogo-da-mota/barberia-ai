@@ -35,7 +35,7 @@ no chat); preços; aprovação para ativar `comercial`.
 ## 2. E-mails (cadastro, confirmação, recuperação)
 
 **Já existe:** modelos `supabase/email-templates/confirmation.html` e `recovery.html` (link `token_hash` que funciona em
-qualquer navegador), script `configurar_templates.py` (aplica os modelos e o SMTP próprio pelo Resend, confere o DKIM;
+qualquer navegador), script `configurar_templates.py` (aplica só os modelos; o SMTP é configurado no painel do Supabase; confere o DKIM da Resend;
 pede o token sem mostrar e nunca imprime segredos; backups no `.gitignore`), mensagens de limite no front
 (`over_email_send_rate_limit`, `over_request_rate_limit`).
 
