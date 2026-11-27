@@ -16,9 +16,9 @@ Status possíveis: pendente · em execução · concluída · bloqueada.
 | 5 | Cobrança e assinaturas | assinatura paga pelo provedor, validada no servidor | checkout sandbox, webhook autenticado, estados corretos | escolha do provedor, sandbox, preços | aguarda escolha do provedor |
 | 6 | Landing Ordem | revisar a landing existente | sem promessa falsa, responsiva, SEO, links | autorização para publicar | revisada (publicação aguarda autorização) |
 | 7 | Onboarding | proprietário começa sozinho | jornada de 12 passos sem obstáculo comprovado | — | concluída (local) |
-| 8 | Validação comercial | ponta a ponta com sandbox | fluxos novos + integrações validados, dados fictícios removidos | etapas 2–5 | pendente |
-| 9 | Versionamento e publicação | versão final pronta | suíte, tsc, eslint, build, diffs, ordem de publicação e reversão | autorização para publicar | pendente |
-| 10 | Piloto comercial | processo e indicadores | guia de entrada e indicadores com dados existentes | — | pendente |
+| 8 | Validação comercial | ponta a ponta com sandbox | fluxos novos + integrações validados, dados fictícios removidos | etapas 2–5 | bloqueada (2–5) |
+| 9 | Versionamento e publicação | versão final pronta | suíte, tsc, eslint, build, diffs, ordem de publicação e reversão | autorização para publicar | pronta (aguarda autorização) |
+| 10 | Piloto comercial | processo e indicadores | guia de entrada e indicadores com dados existentes | — | concluída |
 
 ---
 
@@ -402,3 +402,108 @@ não aparece fora da gestão); `src/features/home` e `booking/components` 41/41;
 (os 3 de `WorkingHours.tsx` já existiam).
 
 **Commit:** `fix(onboarding)`. **Produção:** nada alterado.
+
+---
+
+## Etapa 8 — Validação comercial de ponta a ponta
+
+**Status:** bloqueada. Os fluxos novos dependem de:
+- chave da Lara (2);
+- SMTP e domínio (3);
+- 0066 aplicada e front publicado (4);
+- provedor de cobrança e sandbox (5).
+
+**Já validado (local):** 1408 testes, incluindo os 10 novos desta missão.
+
+**Roteiro pronto para quando os bloqueios caírem** (dados fictícios, sandbox, destinatários de teste autorizados):
+1. Proprietário cria a barbearia.
+2. Primeiros passos.
+3. Plano em sandbox.
+4. Convite do barbeiro.
+5. Cadastro do cliente com e-mail confirmado.
+6. Reserva.
+7. Confirmação e lembrete pelo WhatsApp com SIM/NÃO.
+8. Conclusão (aviso de conclusão ligado).
+9. Pagamento a confirmar e confirmado.
+10. Comissão disponível e repasse.
+11. Renovação, falha, regularização e cancelamento no sandbox.
+12. Isolamento entre duas barbearias e a sincronização ao vivo.
+13. Limpeza: remover a barbearia fictícia e as contas de teste com conferência em transação, como em
+    `aplicar/pentest-limpeza.sql`, preservando o histórico legítimo.
+
+**Pendências anteriores:**
+- primeiro repasse real acompanhado;
+- celular real;
+- cadastro e recuperação por e-mail (depende do SMTP);
+- SIM/NÃO real;
+- Lara.
+
+---
+
+## Etapa 9 — Versionamento e publicação final
+
+**Status:** versão local pronta e validada; **nada publicado, sem push**. Aguarda autorização.
+
+**Validação final (2026-11-27):**
+- tsc: 0 erros;
+- ESLint: 0 erros (26 avisos antigos, nenhum novo);
+- **1408/1408 testes em 115 arquivos**;
+- build ok;
+- diff desde `b9cc398`: 27 arquivos, nenhum segredo nem arquivo sensível; uma migration nova (0066) com cópia, reversão
+  e teste de deriva;
+- logs: Vercel com 0 respostas ≥ 400 em 12 h; Supabase com 0 falhas de rotina em 24 h e fila vazia.
+
+**Commits da missão** (branch `seguranca/auditoria-run-2`, à frente do GitHub):
+
+| Commit | Mensagem |
+|---|---|
+| `cabdd7a` | chore(infra): plano de finalização comercial e verificação da Etapa 1 |
+| `ca93d85` | docs(ai): Etapa 2 — estado da Lara, modelo e roteiro de validação |
+| `7efe51d` | feat(auth): mensagem clara quando o e-mail de confirmação é recusado |
+| `723f04b` | feat(whatsapp): avisos de cancelamento e conclusão, desligados por padrão |
+| `c4b64ce` | docs(billing): Etapa 5 — estrutura existente, comparação e recomendação (Asaas) |
+| `a7f40e7` | feat(branding): compartilhamento, robots.txt e marca Ordem na Lara e no calendário |
+| `000d5c6` | fix(onboarding): primeiros passos no Início e horários atualizados na hora |
+| `c9bca76` | docs(piloto): processo de entrada e indicadores do piloto comercial |
+| (último) | docs(release): Etapas 8–9 e relatório final comercial |
+
+**Ordem de publicação** (cada passo só com autorização):
+1. Remover as 13 variáveis da Vercel (independente).
+2. Domínio, DNS e SMTP (proprietário); depois o script dos modelos de e-mail.
+3. `supabase/aplicar/0066.sql`.
+4. Front, de uma **cópia limpa** (sem `.env`): `vercel deploy --prod --yes --scope team_IhbKygppkChF5UCUc2XiFD0f`.
+   Decidir antes se a landing Ordem entra (depende do SMTP). Se não entrar, publicar só os arquivos das Etapas 3, 4 e
+   7, como nas etapas da auditoria.
+5. Funções:
+   - `assistant` e `ai-credentials` (`--use-api`, JWT mantido);
+   - `outbox-worker` (`--use-api --no-verify-jwt`; hoje `verify_jwt` false, e o n8n depende disso).
+   Só mudam textos da marca.
+6. Push da branch (não gera prévia nem produção: `git.deploymentEnabled`).
+7. Merge na `main`: publica produção pela integração com o GitHub. **Só com autorização**, e depois de 1–5.
+8. Depois de cada passo: logs da Vercel (≥ 400), rotinas, fila, e o fluxo alterado na tela.
+
+**Reversão:**
+- Front: promover o deploy anterior (`barberia-dd2xkmqrc`) com `vercel promote` / `vercel rollback`.
+- 0066: `aplicar/reverter-0066.sql`, testada em PGlite. O front novo funciona sem ela.
+- Funções: publicar de novo a versão do commit anterior.
+- Variáveis: `vercel env add` com o valor da origem (a Vercel não devolve o valor).
+- Merge: `git revert` do merge na `main`.
+
+---
+
+## Etapa 10 — Preparar o piloto comercial
+
+**Status:** concluída. `Docs/PILOTO_COMERCIAL.md` cobre:
+- cadastro, configuração, profissionais, WhatsApp, reservas, plano, suporte e acompanhamento;
+- os indicadores em `Docs/indicadores-piloto.sql` (só leitura, testada em produção): barbearias cadastradas e ativas,
+  agendamentos, concluídos, cancelamentos e faltas, assinaturas, falhas operacionais e retenção.
+
+Nenhum sistema novo de analytics. **Ação do proprietário:** definir o canal oficial de suporte e o prazo de resposta.
+
+---
+
+## Relatório final
+
+`RELATORIO_FINAL_COMERCIAL.md`. Veredito: **ainda não pronto para comercialização**. Bloqueios essenciais: SMTP
+próprio, provedor de cobrança, Vercel Pro (o Hobby não permite uso comercial) e domínio próprio. Pronto para piloto
+acompanhado.
