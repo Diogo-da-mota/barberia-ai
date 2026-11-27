@@ -74,7 +74,16 @@ function ServiceForm({ shopId, service, onClose }: Omit<ServiceDialogProps, "ope
   })
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+    // F14: editar um campo com aviso apaga o aviso dele (o salvar valida tudo de novo)
+    <form
+      noValidate
+      onSubmit={onSubmit}
+      onChange={(event) => {
+        const name = (event.target as unknown as { name?: string }).name ?? ""
+        if (errors[name]) setErrors((all) => { const next = { ...all }; delete next[name]; return next })
+      }}
+      className="flex flex-col gap-4"
+    >
       {serverError && (
         <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
           {serverError}

@@ -299,6 +299,9 @@ describe("criar conta", () => {
     expect(mocks.signUp).not.toHaveBeenCalled()
 
     type("WhatsApp", "(64) 99275-0733")
+    // F19 (auditoria 2026-11-26): o campo mostra a máscara do site (+55 00 00000-0000) enquanto a pessoa digita
+    expect(within(popup).getByLabelText("WhatsApp")).toHaveValue("+55 64 99275-0733")
+    expect(within(popup).getByLabelText("WhatsApp")).toHaveAttribute("placeholder", "+55 00 00000-0000")
     fireEvent.click(within(popup).getByRole("button", { name: "Criar conta" }))
     expect(await within(popup).findByRole("heading", { name: "Confirme seu email" })).toBeInTheDocument()
     expect(popup).toHaveTextContent("ana@b.co")

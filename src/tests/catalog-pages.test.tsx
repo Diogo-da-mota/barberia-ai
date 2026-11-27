@@ -267,6 +267,19 @@ describe("Serviços", () => {
     expect(mocks.saveService).not.toHaveBeenCalled()
   })
 
+  // F14 (auditoria 2026-11-26): o aviso do campo continuava depois de corrigido (em Despesas ele some)
+  it("o aviso some assim que a pessoa corrige o campo", async () => {
+    renderAt("/servicos")
+    fireEvent.click(await screen.findByRole("button", { name: "Novo serviço" }))
+    const dialog = await screen.findByRole("dialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar serviço" }))
+    expect(await within(dialog).findByText("Informe o nome do serviço.")).toBeInTheDocument()
+    type("Nome", "Corte degradê")
+    expect(within(dialog).queryByText("Informe o nome do serviço.")).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Nome")).not.toHaveAttribute("aria-invalid")
+    expect(within(dialog).getByText("Informe de 5 a 480 minutos.")).toBeInTheDocument() // o outro campo, ainda errado, mantém o aviso
+  })
+
   it("edita um serviço existente com os valores atuais", async () => {
     renderAt("/servicos")
     fireEvent.click(await screen.findByRole("button", { name: "Editar Corte" }))

@@ -5,6 +5,7 @@ import { Button } from "@/ui/button"
 import { DialogDescription, DialogTitle } from "@/ui/dialog"
 import { Field } from "@/ui/finance"
 import { Input } from "@/ui/input"
+import { PhoneInput } from "@/ui/phone-input"
 import {
   authErrorMessage,
   validateLogin,
@@ -86,15 +87,20 @@ function AuthInput({ label, name, error, type = "text", autoComplete }: AuthInpu
   return (
     <Field label={label} htmlFor={id} error={error} errorId={errorId}>
       <div className="relative">
-        <Input
-          id={id}
-          name={name}
-          type={isPassword && visible ? "text" : type}
-          autoComplete={autoComplete}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={isPassword ? `${FIELD_CLASS} pr-12` : FIELD_CLASS}
-        />
+        {type === "tel" ? (
+          // F19: o mesmo campo de telefone do site, com a máscara +55 00 00000-0000 enquanto digita
+          <PhoneInput id={id} name={name} autoComplete={autoComplete} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} className={FIELD_CLASS} />
+        ) : (
+          <Input
+            id={id}
+            name={name}
+            type={isPassword && visible ? "text" : type}
+            autoComplete={autoComplete}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className={isPassword ? `${FIELD_CLASS} pr-12` : FIELD_CLASS}
+          />
+        )}
         {isPassword && (
           <button
             type="button"
