@@ -507,3 +507,23 @@ Nenhum sistema novo de analytics. **Ação do proprietário:** definir o canal o
 `RELATORIO_FINAL_COMERCIAL.md`. Veredito: **ainda não pronto para comercialização**. Bloqueios essenciais: SMTP
 próprio, provedor de cobrança, Vercel Pro (o Hobby não permite uso comercial) e domínio próprio. Pronto para piloto
 acompanhado.
+
+---
+
+## Publicação autorizada (2026-11-27) — situação
+
+Autorizado pelo proprietário: aplicar a 0066, publicar o front **sem** a landing Ordem e fazer o push. A cobrança fica
+para depois. A remoção das variáveis da Vercel não foi respondida e segue pendente (nada removido).
+
+- **0066 e front: pausados.** No momento de aplicar, a CLI do Supabase estava conectada a **outra conta** (a lista de
+  projetos mostra só um projeto de outra organização; o projeto `hbkbdqctelembzqiptpi` responde 403). O agente não
+  troca o login.
+- O front **não** vai antes da 0066: sem ela no banco, o front novo mostraria como "Na fila" cancelamentos que o banco
+  atual nunca envia.
+- **Para retomar:**
+  1. `! supabase login` com a conta dona do projeto;
+  2. conferir que a fila e o resumo no remoto ainda são as versões da 0045/0063 (md5 no `PLANO`, Etapa 4);
+  3. `supabase/aplicar/0066.sql`;
+  4. front da cópia limpa só com os arquivos das Etapas 3, 4 e 7;
+  5. logs e telas.
+- **Push:** feito (abaixo).
