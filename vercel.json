@@ -1,6 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "git": {
+    "deploymentEnabled": {
+      "seguranca/auditoria-run-2": false
+    }
+  },
   "rewrites": [
     {
       "source": "/(.*)",
