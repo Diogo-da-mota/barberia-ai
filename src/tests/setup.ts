@@ -36,3 +36,12 @@ class NoSocket extends EventTarget {
   close() {}
 }
 globalThis.WebSocket = NoSocket as unknown as typeof WebSocket
+
+// Nenhum teste fala com serviço real: o .env aponta para o Supabase de PRODUÇÃO. Requisição para fora da máquina falha na
+// hora (o teste que precisar de rede deve simular o fetch com vi.fn).
+const realFetch = globalThis.fetch
+globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  const url = input instanceof Request ? input.url : String(input)
+  if (/^https?:\/\/(?!localhost[:/]|127\.0\.0\.1[:/])/.test(url)) return Promise.reject(new Error(`teste tentou acessar a rede: ${new URL(url).host}`))
+  return realFetch(input, init)
+}) as typeof fetch
