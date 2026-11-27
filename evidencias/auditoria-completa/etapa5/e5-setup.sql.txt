@@ -1,0 +1,48 @@
+-- Etapa 5 (auditoria final, 2026-11-27): cenário fictício isolado, autorizado pelo usuário.
+-- 2 barbearias QA (sem WhatsApp), 1 dona fictícia, 3 clientes fictícios (sem senha: nunca entram; suas ações vão por SQL).
+-- A conta do usuário (dona da TICO) vira dona da "QA E5 Centro" e barbeira/o da "QA E5 Norte". A TICO não é tocada.
+begin;
+do $$
+declare
+  u_usuario uuid := (select owner_id from public.barbershops where slug = 'babearia-do-tico');
+  u_dona uuid := 'e5000000-0000-4000-8000-0000000000b1';
+  semana jsonb := (select jsonb_agg(jsonb_build_object('dow', d, 'inicio_min', 480, 'fim_min', 1260)) from generate_series(0, 6) d);
+  loja_a uuid; loja_b uuid; corte_a uuid; barba_a uuid; corte_b uuid; carlos uuid; rafa uuid; card_b uuid;
+begin
+  if exists (select 1 from public.barbershops where slug like 'qa-e5-%') then raise exception 'cenario_ja_existe'; end if;
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  select '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', email, '', now(), '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', nome), now(), now()
+  from (values (u_dona, 'qa-e5-dona-norte@example.test', 'Dona Norte QA E5'),
+               ('e5000000-0000-4000-8000-0000000000c1'::uuid, 'qa-e5-joana@example.test', 'Joana QA E5'),
+               ('e5000000-0000-4000-8000-0000000000c2'::uuid, 'qa-e5-pedro@example.test', 'Pedro QA E5'),
+               ('e5000000-0000-4000-8000-0000000000c3'::uuid, 'qa-e5-lia@example.test', 'Lia QA E5')) v(id, email, nome);
+
+  -- QA E5 Centro: dona = conta do usuário
+  perform set_config('request.jwt.claim.sub', u_usuario::text, true);
+  loja_a := public.create_barbershop('QA E5 Centro', 'qa-e5-centro');
+  insert into public.services (barbershop_id, nome, preco_centavos, duracao_min) values (loja_a, 'Corte QA', 5000, 30) returning id into corte_a;
+  insert into public.services (barbershop_id, nome, preco_centavos, duracao_min) values (loja_a, 'Barba QA', 3333, 30) returning id into barba_a;
+  carlos := public.save_professional(loja_a, null, 'Carlos QA', true, array[corte_a, barba_a]);
+  rafa := public.save_professional(loja_a, null, 'Rafa QA', true, array[corte_a, barba_a]);
+  perform public.save_working_hours(carlos, semana);
+  perform public.save_working_hours(rafa, semana);
+  perform public.save_commission_rule(loja_a, null, null, 'percentual', 4000); -- 40% padrão
+  perform public.save_commission_rule(loja_a, rafa, null, 'fixo', 1500);     -- Rafa: R$ 15 fixo
+
+  -- QA E5 Norte: dona fictícia; a conta do usuário é barbeira/o (vê Meus ganhos)
+  perform set_config('request.jwt.claim.sub', u_dona::text, true);
+  loja_b := public.create_barbershop('QA E5 Norte', 'qa-e5-norte');
+  insert into public.services (barbershop_id, nome, preco_centavos, duracao_min) values (loja_b, 'Corte Norte QA', 4000, 30) returning id into corte_b;
+  card_b := public.save_professional(loja_b, null, 'Diogo (barbeiro QA)', true, array[corte_b]);
+  perform public.save_working_hours(card_b, semana);
+  perform public.save_commission_rule(loja_b, null, null, 'percentual', 5000); -- 50%
+  insert into public.memberships (barbershop_id, profile_id, papel) values (loja_b, u_usuario, 'barbeiro');
+  perform public.link_professional(card_b, u_usuario);
+
+  raise notice 'ok';
+end $$;
+commit;
+select b.slug, b.id, b.status, (select count(*) from public.services s where s.barbershop_id = b.id) servicos,
+       (select count(*) from public.professionals p where p.barbershop_id = b.id) profissionais,
+       (select string_agg(m.papel, ',' order by m.papel) from public.memberships m where m.barbershop_id = b.id) papeis
+from public.barbershops b where b.slug like 'qa-e5-%' order by 1;

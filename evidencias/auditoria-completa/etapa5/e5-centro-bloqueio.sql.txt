@@ -1,0 +1,7 @@
+-- dono (conta do usuário) cria um bloqueio na QA E5 Centro "em outro aparelho": hoje 21:00–21:30 do Carlos
+begin;
+select set_config('request.jwt.claim.sub', (select owner_id::text from public.barbershops where slug = 'babearia-do-tico'), true);
+select public.create_block(b.id, p.id, (current_date + time '20:30') at time zone b.fuso, (current_date + time '21:00') at time zone b.fuso, 'Bloqueio QA E5') bloqueio,
+       (extract(epoch from clock_timestamp()) * 1000)::bigint gravado_ms
+from public.barbershops b join public.professionals p on p.barbershop_id = b.id and p.nome = 'Carlos QA' where b.slug = 'qa-e5-centro';
+commit;

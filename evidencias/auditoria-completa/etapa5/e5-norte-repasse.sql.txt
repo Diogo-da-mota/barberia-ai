@@ -1,0 +1,8 @@
+-- dona fictícia: repassa o liberado (R$ 10) e depois recebe o restante (R$ 20)
+begin;
+select set_config('request.jwt.claim.sub', 'e5000000-0000-4000-8000-0000000000b1', true);
+select public.create_payout(p.id, 'e5-norte-rep1') from public.professionals p join public.barbershops b on b.id = p.barbershop_id where b.slug = 'qa-e5-norte';
+select public.confirm_payment(public.register_payment(b.id, 2000, 'dinheiro', 1, 'e5-norte-pag2')) from public.bookings b where b.idempotency_key = 'e5-norte-1';
+commit;
+select c.valor_centavos, c.repassado_centavos, c.status, (select sum(valor_centavos) from public.payouts o where o.professional_id = c.professional_id) repasses
+from public.commissions c join public.bookings b on b.id = c.booking_id where b.idempotency_key = 'e5-norte-1';

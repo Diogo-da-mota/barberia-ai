@@ -1,0 +1,19 @@
+-- Joana (fictícia) tenta o MESMO horário com o mesmo barbeiro: deve ser recusada
+do $$
+declare r text;
+begin
+  perform set_config('request.jwt.claim.sub', 'e5000000-0000-4000-8000-0000000000c1', true);
+  begin
+    perform public.create_booking(b.id, s.id, p.id, (current_date + time '18:00') at time zone b.fuso, 'Joana QA E5', '11900000001', false, false, 'e5-norte-conflito')
+    from public.barbershops b join public.services s on s.barbershop_id = b.id join public.professionals p on p.barbershop_id = b.id where b.slug = 'qa-e5-norte';
+    r := 'ACEITOU (erro)';
+  exception when others then r := 'recusada: ' || sqlerrm;
+  end;
+  raise notice '%', r;
+  perform set_config('e5.resultado', r, false);
+end $$;
+select current_setting('e5.resultado', true) conflito,
+       (select count(*) from public.bookings bk join public.barbershops b on b.id = bk.barbershop_id where b.slug = 'qa-e5-norte' and bk.status <> 'cancelado') reservas_norte;
+-- fixture: a reserva do Pedro passa para hoje 05:00 (já começou), para o barbeiro concluir pela tela
+update public.bookings set inicio = (current_date + time '05:00') at time zone 'America/Sao_Paulo', fim = (current_date + time '05:30') at time zone 'America/Sao_Paulo' where idempotency_key = 'e5-norte-1';
+update public.occupancies o set periodo = tstzrange(b.inicio, b.fim, '[)') from public.bookings b where b.idempotency_key = 'e5-norte-1' and o.id = b.occupancy_id;

@@ -1,0 +1,116 @@
+# Etapa 3 (2026-11-26): cenários QA-DB-01..11 e 15..17 em PGlite, migrations de produção (todas menos 0057) + 0061. Arquivo de teste temporário a partir de qa-auditoria.test.ts.txt (removido depois).
+ RUN  v5.1.0 /Users/diogomota/Documents/GitHub/Barberia AI
+stdout | supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-01 cenário de referência: 40% × 3 atendimentos de R$ 50 = R$ 60 de comissão, R$ 90 para a barbearia
+QA-DB-01 comissões [ 2000, 2000, 2000 ] relatório {
+  previsto_centavos: 15000,
+  recebido_centavos: 15000,
+  custos_centavos: 0,
+  comissoes_provisionadas_centavos: 6000,
+  comissoes_liquidadas_centavos: 0,
+  resultado_estimado_centavos: 9000,
+  despesas_a_pagar_centavos: 0
+}
+stdout | supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-04 atendimento concluído SEM pagamento gera comissão e entra no repasse
+QA-DB-04 comissão sem pagamento {
+  base_centavos: 5000,
+  regra_tipo: 'percentual',
+  regra_valor: 4000,
+  valor_centavos: 2000,
+  status: 'provisionada'
+}
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-01 cenário de referência: 40% × 3 atendimentos de R$ 50 = R$ 60 de comissão, R$ 90 para a barbearia 62ms
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-02 pagamento a confirmar não entra em Recebido 12ms
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-03 pagamento duplicado: mesma chave não duplica; além do preço é recusado (overpayment) 10ms
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-04 atendimento concluído SEM pagamento gera comissão e entra no repasse 7ms
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-05 reserva cancelada não gera comissão nem aceita pagamento 6ms
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-06/07 mudar preço do serviço ou a regra não altera reservas e comissões anteriores 7ms
+stdout | supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-08 arredondamento: 40% de R$ 33,33 = R$ 13,33 por atendimento (3× = R$ 39,99, não R$ 40,00)
+QA-DB-08 comissões R$ 33,33 [ 1333, 1333 ]
+stdout | supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-10 repasse: liquida tudo, mesma chave não duplica, segundo repasse sem pendência é recusado
+QA-DB-10 repasse A (inclui atendimento sem pagamento) 16666 relatório {
+  previsto_centavos: 49999,
+  recebido_centavos: 20000,
+  custos_centavos: 0,
+  comissoes_provisionadas_centavos: 4833,
+  comissoes_liquidadas_centavos: 16666,
+  resultado_estimado_centavos: -1499,
+  despesas_a_pagar_centavos: 0
+}
+stdout | supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — isolamento e permissões > QA-DB-17 barbeiro: só as próprias comissões; não registra pagamento nem repasse; não lê relatório da barbearia
+QA-DB-17 comissões visíveis ao barbeiro B [ { professional_id: 'fdba7a5c-0641-4f26-a7a6-b1570acd857f' } ]
+stdout | supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — isolamento e permissões > QA-DB-17 barbeiro: só as próprias comissões; não registra pagamento nem repasse; não lê relatório da barbearia
+QA-DB-17 finance_report pelo barbeiro: forbidden
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-08 arredondamento: 40% de R$ 33,33 = R$ 13,33 por atendimento (3× = R$ 39,99, não R$ 40,00) 10ms
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-09 comissão fixa R$ 15 por atendimento; fixo acima do preço é limitado ao preço 13ms
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-10 repasse: liquida tudo, mesma chave não duplica, segundo repasse sem pendência é recusado 9ms
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-11 estorno: após repasse é recusado; total antes do repasse cancela a comissão; parcial mantém 12ms
+ ↓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — concorrência de reservas > QA-DB-12 mesmo horário: B é recusado; duração maior sobreposta é recusada; outro barbeiro aceita; cancelar libera
+ ↓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — concorrência de reservas > QA-DB-13 duas confirmações simultâneas (Promise.all) do mesmo horário: só uma grava
+ ↓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — concorrência de reservas > QA-DB-14 assinatura vencida bloqueia reserva pública e manual (reproduz o bloqueio da TICO)
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — isolamento e permissões > QA-DB-15 dono da barbearia 2 não lê nada da principal 12ms
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — isolamento e permissões > QA-DB-16 cliente só vê as próprias reservas 2ms
+ ✓ supabase/tests/qa-etapa3.tmp.test.ts > QA_AUDIT — isolamento e permissões > QA-DB-17 barbeiro: só as próprias comissões; não registra pagamento nem repasse; não lê relatório da barbearia 5ms
+ Test Files  1 passed (1)
+      Tests  13 passed | 3 skipped (16)
+   Start at  23:49:27
+   Duration  2.04s (tests 96%, setup 2%, import 1%)
+
+# F04 + suítes financeiras
+ ✓ supabase/tests/financeiro.test.ts > F07-03: regra de comissão congelada no atendimento > só a gestão da própria barbearia define regras; percentual em pontos-base e valor fixo em centavos 25ms
+ ✓ supabase/tests/financeiro.test.ts > F07-03: regra de comissão congelada no atendimento > a regra mais específica vence; ao concluir, a comissão fica congelada 135ms
+ ✓ supabase/tests/financeiro.test.ts > F07-03: regra de comissão congelada no atendimento > no show não gera comissão; concluir de novo não duplica 39ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01/02/05: pagamentos declarados e idempotentes (T14) > só a gestão registra; reserva não concluída ou de outra empresa é recusada 6ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01/02/05: pagamentos declarados e idempotentes (T14) > repetir a mesma chave devolve o mesmo pagamento, sem duplicar 8ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01/02/05: pagamentos declarados e idempotentes (T14) > não aceita receber mais que o valor da reserva 9ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01/02/05: pagamentos declarados e idempotentes (T14) > estorno parcial e total, idempotente e limitado ao valor pago (só do que foi confirmado) 12ms
+ ✓ supabase/tests/financeiro.test.ts > pagamento após aceitar e trava de cancelamento (controle do caixa) > recebe antes de concluir (reserva confirmada), mas não de reserva cancelada; a trava só libera após o estorno 18ms
+ ✓ supabase/tests/financeiro.test.ts > confirmação de pagamento: só entra no caixa depois de confirmado > declarado fica 'a confirmar': não há lançamento no caixa nem soma no relatório; confirmar lança uma vez 21ms
+ ✓ supabase/tests/financeiro.test.ts > confirmação de pagamento: só entra no caixa depois de confirmado > pagamento declarado por engano pode ser descartado (e só pela gestão); ele trava o cancelamento até lá 10ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01: repasses sem duplicidade e razão imutável (T14) > estorno total antes do repasse cancela a comissão provisionada 3ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01: repasses sem duplicidade e razão imutável (T14) > o repasse liquida só comissões provisionadas e não se repete 14ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01: repasses sem duplicidade e razão imutável (T14) > estorno de atendimento cuja comissão já foi liquidada é recusado 1ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01: repasses sem duplicidade e razão imutável (T14) > o razão é somente de inserção e fecha com pagamentos e estornos 4ms
+ ✓ supabase/tests/financeiro.test.ts > F07-04: custos e relatório > só a gestão lança custos; valores inválidos são recusados 5ms
+ ✓ supabase/tests/financeiro.test.ts > F07-04: custos e relatório > o relatório separa previsto, recebido, custos, comissões e resultado estimado 10ms
+ ✓ supabase/tests/financeiro.test.ts > F07-06: RLS financeira (T02, T03) > barbeiro vê só as próprias comissões; cliente e outra empresa não veem nada 4ms
+ ✓ supabase/tests/financeiro.test.ts > F07-06: RLS financeira (T02, T03) > barbeiro, cliente e outra empresa não leem pagamentos, estornos, custos nem o razão 18ms
+ ✓ supabase/tests/financeiro.test.ts > F07-06: RLS financeira (T02, T03) > só o barbeiro dono do repasse o vê; ninguém escreve direto nas tabelas 3ms
+ ✓ supabase/tests/financeiro.test.ts > F07-06: RLS financeira (T02, T03) > T13: sem sessão, nenhuma função financeira executa 1ms
+ ✓ supabase/tests/estorno-repasse.test.ts > estorno × repasse simultâneos (0042) > antes da 0042 a corrida quebrava as comissões (comissão paga virava cancelada e o repasse ficava sem comissão) 2ms
+ ✓ supabase/tests/estorno-repasse.test.ts > estorno × repasse simultâneos (0042) > em sequência nada muda: repasse e depois estorno → commission_settled; estorno total e depois repasse → nada a pagar 46ms
+ ✓ supabase/tests/estorno-repasse.test.ts > estorno × repasse simultâneos (0042) > agenda A (repasse no meio do estorno): o estorno é recusado com commission_settled e nada fica gravado 12ms
+ ✓ supabase/tests/estorno-repasse.test.ts > estorno × repasse simultâneos (0042) > agenda B (estorno no meio do repasse): o repasse é recusado com payout_conflict e nada fica gravado 20ms
+ ✓ supabase/tests/estorno-repasse.test.ts > estorno × repasse simultâneos (0042) > depois de um conflito, refazer em sequência funciona e o valor do repasse é sempre a soma das comissões ligadas 12ms
+ ✓ supabase/tests/despesas.test.ts > 0029: dados anteriores > o custo antigo vira 'legado': segue contando como custo na própria data, sem pagamento inventado e fora de A pagar 21ms
+ ✓ supabase/tests/despesas.test.ts > 0029: despesa avulsa > pendente: aparece em A pagar, não entra em custos nem no razão; repetir a criação não duplica 18ms
+ ✓ supabase/tests/despesas.test.ts > 0029: despesa avulsa > já paga: entra em custos e no razão uma única vez, mesmo repetindo a chamada 7ms
+ ✓ supabase/tests/despesas.test.ts > 0029: despesa avulsa > validação: valor, forma, pagamento no futuro, paga sem forma e recorrente já paga são recusados 12ms
+ ✓ supabase/tests/despesas.test.ts > 0029: pagar, alterar e excluir > pagar registra data, valor efetivo e forma; o relatório usa o valor pago; pagar de novo é recusado e não soma duas vezes 11ms
+ ✓ supabase/tests/despesas.test.ts > 0029: pagar, alterar e excluir > o custo conta no período do PAGAMENTO, não no do vencimento 10ms
+ ✓ supabase/tests/despesas.test.ts > 0029: pagar, alterar e excluir > alterar e excluir valem só para a pendente 17ms
+ ✓ supabase/tests/despesas.test.ts > 0029: recorrência > mês sem o dia usa o último dia do mês, sempre a partir do início 2ms
+ ✓ supabase/tests/despesas.test.ts > 0029: recorrência > cria as contas até 35 dias à frente, todas pendentes; sincronizar ou repetir a criação não duplica 9ms
+ ✓ supabase/tests/despesas.test.ts > 0029: recorrência > o tempo passa: a próxima leitura cria só as contas novas 4ms
+ ✓ supabase/tests/despesas.test.ts > 0029: recorrência > o valor de uma ocorrência muda sem alterar as demais; a excluída não é recriada 7ms
+ ✓ supabase/tests/despesas.test.ts > 0029: recorrência > encerrar preserva pagas, vencidas e a de hoje; remove só as futuras e para de criar 6ms
+ ✓ supabase/tests/despesas.test.ts > 0029: permissões e isolamento > barbeiro e outra barbearia não gerenciam nem leem as despesas 18ms
+ ✓ supabase/tests/despesas.test.ts > 0029: permissões e isolamento > a outra barbearia tem o próprio livro; escrita direta e visitante são bloqueados 4ms
+ ✓ supabase/tests/despesas.test.ts > 0030: recorrência no mês consultado > cria as contas até o mês pedido, uma por ocorrência; repetir (ou usar a função antiga) não duplica 7ms
+ ✓ supabase/tests/despesas.test.ts > 0030: recorrência no mês consultado > conta já paga ou com valor ajustado não muda quando o mês seguinte é consultado 5ms
+ ✓ supabase/tests/despesas.test.ts > 0030: recorrência no mês consultado > limite de 24 meses: pedir um mês muito distante não gera histórico sem fim 22ms
+ ✓ supabase/tests/despesas.test.ts > 0030: recorrência no mês consultado > recorrência encerrada não cria contas; barbeiro, outra barbearia e visitante não sincronizam 9ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > pagamentos anteriores ganham uma linha de histórico cada, sem autor inventado; nada mais muda 2ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > reverter: conta de R$ 1.500 paga por engano volta a pendente; razão compensado, relatório corrigido, quem e quando registrados 12ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > reversão duplicada, de conta pendente e de lançamento antigo são recusadas, sem novo lançamento 4ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > pagar de novo depois da reversão conta uma vez só, pelo novo valor 3ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > reverter conta com vencimento passado: volta a pendente e, pela data, é vencida 4ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > histórico é só de inserção e sobrevive à exclusão da conta 3ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > conta paga: descrição e categoria podem ser corrigidas; valor, vencimento e pagamento não mudam sem reverter 11ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > lote: grava tudo em uma chamada; repetir o mesmo envio não duplica contas nem pagamentos 15ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > lote com linha inválida: aponta a linha e não grava nenhuma das outras 8ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > recorrência: pagar, reverter e renomear uma ocorrência não toca nas outras; encerrar preserva o histórico 11ms
+ ✓ supabase/tests/despesas.test.ts > 0031: reversão, histórico, edição da paga e lote > permissões e isolamento: barbeiro, outra barbearia e visitante não revertem, não editam, não gravam lote nem leem o histórico 12ms
+ ✓ supabase/tests/financeiro-fonte-unica.test.ts > F04: Recebido com uma fonte só > pagamento parcial, estorno parcial e pagamento a confirmar: o relatório bate com as telas 63ms
+ ✓ supabase/tests/financeiro-fonte-unica.test.ts > F04: Recebido com uma fonte só > pagamento apagado fora do sistema: o lançamento fica no razão, mas não vira receita (era o R$ 100 da TICO) 4ms
+ Test Files  4 passed (4)
+      Tests  56 passed (56)

@@ -1,0 +1,144 @@
+# Etapa 3 — F09 (opção A) e F20 (2026-11-27): testes direcionados, PGlite com migrations de produção + 0062
+ ✓ src/features/finance/domain.test.ts > parseMoney > converte texto em centavos inteiros 2ms
+ ✓ src/features/finance/domain.test.ts > parseMoney > recusa valores inválidos, zero, negativos e frações de centavo 1ms
+ ✓ src/features/finance/domain.test.ts > parsePercent > devolve pontos-base de 0 a 10000 0ms
+ ✓ src/features/finance/domain.test.ts > parsePercent > recusa acima de 100%, negativos e texto 0ms
+ ✓ src/features/finance/domain.test.ts > textos > descreve regras de comissão 41ms
+ ✓ src/features/finance/domain.test.ts > textos > rotula formas de pagamento e estados de comissão 0ms
+ ✓ src/features/finance/domain.test.ts > textos > traduz erros do servidor sem vazar detalhes 0ms
+ ✓ src/features/finance/domain.test.ts > saldo e período > calcula o que falta receber de um atendimento 0ms
+ ✓ src/features/finance/domain.test.ts > saldo e período > devolve o mês corrente no fuso da barbearia 4ms
+ ✓ src/features/finance/domain.test.ts > rangeOfMonth > converte o campo month em intervalo de datas 0ms
+ ✓ src/features/finance/domain.test.ts > despesas > vencida é a pendente com vencimento anterior a hoje; vencer hoje ainda é pendente 0ms
+ ✓ src/features/finance/domain.test.ts > despesas > totais do mês de vencimento: paga usa o valor efetivo mesmo paga em outro mês; antigo nunca vira pago; recorrente futura é previsão 1ms
+ ✓ src/features/finance/domain.test.ts > despesas > mensagens: falha de rede e conta já paga são explicadas 0ms
+ ✓ src/lib/sync.test.tsx > refreshOperational (F06: mesma sessão) > atualiza todas as consultas de reservas, dinheiro e mensagens, em qualquer formato de chave 3ms
+ ✓ src/lib/sync.test.tsx > useRealtimeSync (F05: outra sessão) > painel: um canal, filtrado pela barbearia, nas 6 tabelas operacionais 23ms
+ ✓ src/lib/sync.test.tsx > useRealtimeSync (F05: outra sessão) > cliente: só as próprias reservas (filtro pela conta) 17ms
+ ✓ src/lib/sync.test.tsx > useRealtimeSync (F05: outra sessão) > rajada de eventos vira uma única atualização 3ms
+ ✓ src/lib/sync.test.tsx > useRealtimeSync (F05: outra sessão) > ao reconectar (SUBSCRIBED de novo) atualiza uma vez; na primeira conexão não 3ms
+ ✓ src/lib/sync.test.tsx > useRealtimeSync (F05: outra sessão) > troca de barbearia e saída fecham o canal anterior no mesmo cliente (sem canal abandonado) 3ms
+ ✓ src/features/finance/summary.test.ts > summary > lista todos os dias do mês 3ms
+ ✓ src/features/finance/summary.test.ts > summary > série diária: receita confirmada menos estornos e custos, pelo dia local da barbearia 33ms
+ ✓ src/features/finance/summary.test.ts > summary > agrupa por chave, ordena e descarta zeros 1ms
+ ✓ src/features/finance/summary.test.ts > summary > ticket médio só existe com ao menos 3 atendimentos pagos 0ms
+ ✓ src/features/finance/summary.test.ts > summary > movimentações: separa recebimento, estorno, repasse e custo, do mais recente ao mais antigo 1ms
+ ✓ src/features/finance/summary.test.ts > summary > janela UTC cobre o mês inteiro com folga de fuso 0ms
+ ✓ src/features/finance/summary.test.ts > variação e escala > variação sobre o mês anterior sem inventar percentual quando não há base 1ms
+ ✓ supabase/tests/financeiro.test.ts > F07-03: regra de comissão congelada no atendimento > só a gestão da própria barbearia define regras; percentual em pontos-base e valor fixo em centavos 12ms
+ ✓ supabase/tests/financeiro.test.ts > F07-03: regra de comissão congelada no atendimento > a regra mais específica vence; ao concluir, a comissão fica congelada 198ms
+ ✓ supabase/tests/financeiro.test.ts > F07-03: regra de comissão congelada no atendimento > no show não gera comissão; concluir de novo não duplica 20ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01/02/05: pagamentos declarados e idempotentes (T14) > só a gestão registra; reserva não concluída ou de outra empresa é recusada 12ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01/02/05: pagamentos declarados e idempotentes (T14) > repetir a mesma chave devolve o mesmo pagamento, sem duplicar 11ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01/02/05: pagamentos declarados e idempotentes (T14) > não aceita receber mais que o valor da reserva 20ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01/02/05: pagamentos declarados e idempotentes (T14) > estorno parcial e total, idempotente e limitado ao valor pago (só do que foi confirmado) 35ms
+ ✓ supabase/tests/financeiro.test.ts > pagamento após aceitar e trava de cancelamento (controle do caixa) > recebe antes de concluir (reserva confirmada), mas não de reserva cancelada; a trava só libera após o estorno 47ms
+ ✓ supabase/tests/estorno-repasse.test.ts > estorno × repasse simultâneos (0042) > antes da 0042 a corrida quebrava as comissões (comissão paga virava cancelada e o repasse ficava sem comissão) 3ms
+ ✓ supabase/tests/estorno-repasse.test.ts > estorno × repasse simultâneos (0042) > em sequência nada muda: repasse e depois estorno → commission_settled; estorno total e depois repasse → nada a pagar 68ms
+ ✓ supabase/tests/estorno-repasse.test.ts > estorno × repasse simultâneos (0042) > agenda A (repasse no meio do estorno): o estorno é recusado com commission_settled e nada fica gravado 45ms
+ ✓ supabase/tests/estorno-repasse.test.ts > estorno × repasse simultâneos (0042) > agenda B (estorno no meio do repasse): o repasse é recusado com payout_conflict e nada fica gravado 45ms
+ ✓ supabase/tests/estorno-repasse.test.ts > estorno × repasse simultâneos (0042) > depois de um conflito, refazer em sequência funciona e o valor do repasse é sempre a soma das comissões ligadas 8ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > as 51 migrations existem, numeradas sem lacunas, e aplicam sem erro 4ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0005-0009.sql contém exatamente as migrations 0005 a 0009 (sem deriva) 3ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0023.sql contém exatamente a migration 0023 (sem deriva), em uma transação 5ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0026.sql contém exatamente a migration 0026 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0027.sql contém exatamente a migration 0027 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0029.sql contém exatamente a migration 0029 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0030.sql contém exatamente a migration 0030 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0031.sql contém exatamente a migration 0031 (sem deriva), em uma transação 2ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0032.sql contém exatamente a migration 0032 (sem deriva), em uma transação 3ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > aplicar/diferenca-limite-equipe.sql traz a função de limite igual à 0008 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0062.sql contém exatamente a migration 0062 (sem deriva), em uma transação 4ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0061.sql contém exatamente a migration 0061 (sem deriva), em uma transação 2ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0060.sql contém exatamente a migration 0060 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0059.sql contém exatamente a migration 0059 (sem deriva), em uma transação 5ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0058.sql contém exatamente a migration 0058 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0057.sql contém exatamente a migration 0057 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0056.sql contém exatamente a migration 0056 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0055.sql contém exatamente a migration 0055 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0054.sql contém exatamente a migration 0054 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0053.sql contém exatamente a migration 0053 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0052.sql contém exatamente a migration 0052 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0051.sql contém exatamente a migration 0051 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0050.sql contém exatamente a migration 0050 (sem deriva), em uma transação 4ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0049.sql contém exatamente a migration 0049 (sem deriva), em uma transação 2ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0048.sql contém exatamente a migration 0048 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0047.sql contém exatamente a migration 0047 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0046.sql contém exatamente a migration 0046 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0045.sql contém exatamente a migration 0045 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0044.sql contém exatamente a migration 0044 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0043.sql contém exatamente a migration 0043 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0042.sql contém exatamente a migration 0042 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0041.sql contém exatamente a migration 0041 (sem deriva), em uma transação 3ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0040.sql contém exatamente a migration 0040 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0039.sql contém exatamente a migration 0039 (sem deriva), em uma transação 6ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0038.sql contém exatamente a migration 0038 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0037.sql contém exatamente a migration 0037 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0036.sql contém exatamente a migration 0036 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0035.sql contém exatamente a migration 0035 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0034.sql contém exatamente a migration 0034 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0033.sql contém exatamente a migration 0033 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0017.sql contém exatamente a migration 0017 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0019.sql contém exatamente a migration 0019 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > a diferença de reagendamento contém as funções atualizadas e pode ser reaplicada 9ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0022.sql contém exatamente a migration 0022 (sem deriva), em uma transação 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0024.sql contém exatamente a migration 0024 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > supabase/aplicar/0025.sql contém exatamente a migration 0025 (sem deriva), em uma transação 0ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > a chave de IA da barbearia (0024) não tem nenhum acesso do navegador: só a Edge Function (service_role) 3ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > toda tabela do schema public tem RLS ligada 1ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > o papel authenticated só tem SELECT nas tabelas (escritas passam por funções) 70ms
+ ✓ supabase/tests/financeiro.test.ts > confirmação de pagamento: só entra no caixa depois de confirmado > declarado fica 'a confirmar': não há lançamento no caixa nem soma no relatório; confirmar lança uma vez 56ms
+ ✓ supabase/tests/financeiro.test.ts > confirmação de pagamento: só entra no caixa depois de confirmado > pagamento declarado por engano pode ser descartado (e só pela gestão); ele trava o cancelamento até lá 17ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01: repasses sem duplicidade e razão imutável (T14) > estorno total antes do repasse cancela a comissão provisionada 19ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01: repasses sem duplicidade e razão imutável (T14) > o repasse liquida só comissões provisionadas e não se repete 29ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > o anônimo não lê nenhuma tabela, exceto o catálogo de planos 17ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > tabelas de segredo e de cobrança não têm nenhum privilégio para a API 3ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > toda função security definer fixa o search_path 8ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > funções de servidor (worker, webhook, cobrança, tokens) só executam como service_role 19ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > nenhuma função pública fica executável por anônimo além das de leitura pública 17ms
+ ✓ supabase/tests/migracoes.test.ts > migrations em sequência > o razão financeiro continua imutável depois de todas as migrations 4ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01: repasses sem duplicidade e razão imutável (T14) > estorno de atendimento cuja comissão já foi liquidada é recusado 2ms
+ ✓ supabase/tests/financeiro.test.ts > F07-01: repasses sem duplicidade e razão imutável (T14) > o razão é somente de inserção e fecha com pagamentos e estornos 10ms
+ ✓ supabase/tests/financeiro.test.ts > F07-04: custos e relatório > só a gestão lança custos; valores inválidos são recusados 9ms
+ ✓ supabase/tests/financeiro.test.ts > F07-04: custos e relatório > o relatório separa previsto, recebido, custos, comissões e resultado estimado 6ms
+ ✓ supabase/tests/financeiro.test.ts > F07-06: RLS financeira (T02, T03) > barbeiro vê só as próprias comissões; cliente e outra empresa não veem nada 17ms
+ ✓ supabase/tests/financeiro.test.ts > F07-06: RLS financeira (T02, T03) > barbeiro, cliente e outra empresa não leem pagamentos, estornos, custos nem o razão 37ms
+ ✓ supabase/tests/financeiro.test.ts > F07-06: RLS financeira (T02, T03) > só o barbeiro dono do repasse o vê; ninguém escreve direto nas tabelas 5ms
+ ✓ supabase/tests/financeiro.test.ts > F07-06: RLS financeira (T02, T03) > T13: sem sessão, nenhuma função financeira executa 6ms
+ ✓ supabase/tests/financeiro-fonte-unica.test.ts > F04: Recebido com uma fonte só > pagamento parcial, estorno parcial e pagamento a confirmar: o relatório bate com as telas 58ms
+ ✓ supabase/tests/financeiro-fonte-unica.test.ts > F04: Recebido com uma fonte só > pagamento apagado fora do sistema: o lançamento fica no razão, mas não vira receita (era o R$ 100 da TICO) 7ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F09 opção A: prevista × disponível > já repassada pela regra antiga fica preservada (comissão inteira, repasse e status iguais) 3ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F09 opção A: prevista × disponível > concluído sem pagamento: prevista R$ 20, nada disponível, repasse recusado 31ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F09 opção A: prevista × disponível > arredondamento: 3 parcelas de R$ 11,11 sobre R$ 33,33 (40% = R$ 13,33) repassam 444 + 445 + 444 = 1333, sem sobra 16ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F09 opção A: prevista × disponível > fixa (Bia, R$ 15) também é proporcional até a quitação 10ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F09 opção A: prevista × disponível > estorno antes do repasse reduz; depois, o estorno que deixaria o disponível abaixo do repassado é recusado 10ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F09 opção A: prevista × disponível > estorno total antes de qualquer repasse cancela a comissão, como antes 6ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F09 opção A: prevista × disponível > repasse repetido com a mesma chave não duplica; a soma dos repasses nunca passa da comissão 8ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F09 opção A: operações simultâneas > estorno no meio do repasse: o repasse é recusado (payout_conflict) e nada fica gravado 6ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F09 opção A: operações simultâneas > repasse no meio do estorno: o repasse paga só o que sobrou depois do estorno 9ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F09 opção A: operações simultâneas > pagamento confirmado no meio do repasse: entra no repasse seguinte, nunca em dobro 6ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > cabeçalho com título, descrição, faixa de foto e as quatro abas 106ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Resumo: indicadores do relatório com variação sobre o mês anterior, estados vazios honestos e sem inventar números 100ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Resumo: com dados reais mostra evolução, origem por forma de pagamento e movimentações 72ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > o seletor de mês só aparece nas abas que dependem do mês 67ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F20: totais no banco, sem o corte de 200 > mais de 200 comissões: commission_totals e o repasse somam todas 461ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F20: totais no banco, sem o corte de 200 > barbeiro vê só os próprios totais; outra barbearia e visitante não veem nada 9ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > F20: totais no banco, sem o corte de 200 > Resumo: 'não repassadas' + 'já repassadas' = comissões do mês (resultado igual); repasse parcial conta como repassado 3ms
+ ✓ supabase/tests/comissao-disponivel.test.ts > reversão da 0062 > é recusada enquanto houver repasse parcial (a regra antiga pagaria a comissão inteira de novo) 6ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Pagamentos: busca e filtros por situação preservam o fluxo de registrar/confirmar 162ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Repasses: totais do banco (só o liberado pelo pagamento vai para o repasse) e create_payout com o profissional certo 34ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Comissões: lista calculada e regras, sem o botão de repasse 53ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Despesas: quatro indicadores do mês; vencida é calculada pela data; filtros respeitam o mês; contas agrupadas por data 58ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Despesas: o calendário marca os dias com contas e clicar em um dia mostra só as contas dele 53ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Despesas: setas trocam o mês (inclusive de ano) e a leitura pede só os vencimentos daquele mês; mês vazio não inventa valores 91ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Nova despesa em outro mês: o vencimento sugerido é do mês aberto 161ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Nova despesa: erro no próprio formulário; falha de rede preserva o que foi digitado e a nova tentativa usa o mesmo id 293ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Marcar como paga: erro mantém a conta pendente e relê o banco; o sucesso envia data, valor e forma 90ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Despesas: buscar pela descrição filtra a lista do mês 39ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Editar conta pendente: abre preenchido e atualiza a MESMA despesa, sem criar outra 107ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Editar conta paga: só descrição e categoria; valor e pagamento ficam fora do formulário 83ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Reverter pagamento: só na conta paga, pede confirmação, erro mantém a conta e o sucesso relê o banco 115ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (gestão) > Várias despesas: linha inválida é destacada, nada é enviado; uma chamada só para o lote e a nova tentativa repete os mesmos ids 264ms
+ ✓ src/features/finance/pages/Finance.test.tsx > Financeiro (barbeiro) > vê só Meus ganhos, sem abas de gestão 8ms
+ Test Files  9 passed (9)
+      Tests  141 passed (141)

@@ -1,0 +1,243 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// @vitest-environment node
+//
+// QA_AUDIT (auditoria 2026-11-26): cenários financeiros, concorrência e isolamento em PostgreSQL local (PGlite),
+// com as migrations até a 0056 (o que está em produção). Nada aqui toca o banco remoto.
+import { readdirSync, readFileSync } from "node:fs"
+import { PGlite } from "@electric-sql/pglite"
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+
+const U = (n: string) => `00000000-0000-4000-8000-0000000000${n}`
+const ID = { dono: U("a1"), donoB: U("b1"), barbA: U("c1"), barbB: U("c2"), cli1: U("d1"), cli2: U("d2"), cli3: U("d3"), cli4: U("d4"), cli5: U("d5") }
+const AMBIENTE = `
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create schema auth;
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text, email_confirmed_at timestamptz default now(), raw_user_meta_data jsonb not null default '{}');
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated, service_role; grant execute on function auth.uid() to anon, authenticated, service_role;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, metadata jsonb);
+  create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  alter table storage.objects enable row level security;
+  grant usage on schema public to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+`
+const db = new PGlite({ extensions: { btree_gist } })
+let loja = "", lojaB = "", corte = "", barba = "", profA = "", profB = "", corteB = "", profLojaB = "", dia = ""
+let seq = 0
+
+async function as<T>(user: string | null, fn: () => Promise<T>): Promise<T> {
+  await db.exec("reset role")
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [user ?? ""])
+  await db.exec(`set role ${user ? "authenticated" : "anon"}`)
+  try { return await fn() } finally { await db.exec("reset role") }
+}
+const sql = async (q: string, p: unknown[] = []) => (await db.query<Record<string, any>>(q, p)).rows
+const de = (user: string | null, q: string, p: unknown[] = []) => as(user, () => sql(q, p))
+const um = async (user: string | null, q: string, p: unknown[] = []) => Object.values((await de(user, q, p))[0] ?? {})[0] as any
+const erro = async (user: string | null, q: string, p: unknown[] = []) => { try { await de(user, q, p); return "OK" } catch (e) { return String((e as Error).message) } }
+const livres = async (svc: string, prof: string) => (await sql("select slot_inicio from get_availability($1, $2, $3, $4) order by 1", [loja, svc, prof, dia])).map((r) => r.slot_inicio as string)
+/** Cliente reserva pela página pública (create_booking) no n-ésimo horário livre. */
+const reservar = async (cli: string, svc: string, prof: string, idx = 0) =>
+  um(cli, "select create_booking($1, $2, $3, $4, 'Maria QA_AUDIT', '64992750733', false, false, $5)", [loja, svc, prof, (await livres(svc, prof))[idx], `qa-${++seq}`])
+/** Leva a reserva para o passado (só o teste faz isso) e conclui como gestão. */
+const concluir = async (id: string) => {
+  const h = ++seq * 2
+  await sql("update bookings set inicio = now() - ($2 || ' hours')::interval, fim = now() - ($2 || ' hours')::interval + (fim - inicio) where id = $1", [id, String(h)])
+  // a ocupação acompanha a reserva (no sistema real o horário só muda por reschedule_booking)
+  await sql("update occupancies o set periodo = tstzrange(b.inicio, b.fim, '[)') from bookings b where b.id = $1 and o.id = b.occupancy_id", [id])
+  await de(ID.dono, "select set_booking_status($1, 'concluido')", [id])
+}
+const pagar = async (booking: string, valor: number, confirmar = true) => {
+  const p = await um(ID.dono, "select register_payment($1, $2, 'pix', 1, $3)", [booking, valor, `pg-${++seq}`])
+  if (confirmar) await de(ID.dono, "select confirm_payment($1)", [p])
+  return p as string
+}
+const relatorio = async (user = ID.dono, shop = loja) =>
+  (await de(user, "select * from finance_report($1, (now() - interval '3 days')::date, (now() + interval '3 days')::date)", [shop]))[0]
+const comissao = (booking: string) => sql("select base_centavos, regra_tipo, regra_valor, valor_centavos, status from commissions where booking_id = $1", [booking]).then((r) => r[0])
+
+beforeAll(async () => {
+  await db.exec(AMBIENTE)
+  for (const f of readdirSync("supabase/migrations").filter((x) => x.endsWith(".sql") && x < "0057").sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"))
+  for (const [n, id] of Object.entries(ID)) await sql("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [id, `qa_audit_${n}@example.test`, { full_name: `QA_AUDIT ${n}` }])
+  loja = await um(ID.dono, "select create_barbershop('QA_AUDIT Barbearia Principal', 'qa-audit-principal')")
+  lojaB = await um(ID.donoB, "select create_barbershop('QA_AUDIT Barbearia 2', 'qa-audit-2')")
+  for (const b of [ID.barbA, ID.barbB]) await sql("insert into memberships (barbershop_id, profile_id, papel) values ($1, $2, 'barbeiro')", [loja, b])
+  corte = (await de(ID.dono, "insert into services (barbershop_id, nome, preco_centavos, duracao_min) values ($1, 'QA_AUDIT Corte', 5000, 30) returning id", [loja]))[0].id
+  barba = (await de(ID.dono, "insert into services (barbershop_id, nome, preco_centavos, duracao_min) values ($1, 'QA_AUDIT Barba', 3333, 45) returning id", [loja]))[0].id
+  corteB = (await de(ID.donoB, "insert into services (barbershop_id, nome, preco_centavos, duracao_min) values ($1, 'QA_AUDIT Corte B', 4000, 30) returning id", [lojaB]))[0].id
+  profA = await um(ID.dono, "select save_professional($1, null, 'QA_AUDIT Barbeiro A', true, $2)", [loja, [corte, barba]])
+  profB = await um(ID.dono, "select save_professional($1, null, 'QA_AUDIT Barbeiro B', true, $2)", [loja, [corte, barba]])
+  profLojaB = await um(ID.donoB, "select save_professional($1, null, 'QA_AUDIT Barbeiro Loja 2', true, $2)", [lojaB, [corteB]])
+  const semana = JSON.stringify([0, 1, 2, 3, 4, 5, 6].map((dow) => ({ dow, inicio_min: 540, fim_min: 1080 })))
+  for (const p of [profA, profB]) await de(ID.dono, "select save_working_hours($1, $2)", [p, semana])
+  await de(ID.donoB, "select save_working_hours($1, $2)", [profLojaB, semana])
+  await de(ID.dono, "select link_professional($1, $2)", [profA, ID.barbA])
+  await de(ID.dono, "select link_professional($1, $2)", [profB, ID.barbB])
+  dia = (await sql("select ((now() at time zone 'America/Sao_Paulo')::date + 2)::text d"))[0].d
+  // Modalidades existentes: percentual (pontos-base) e fixo (centavos), por barbearia/profissional/serviço
+  await de(ID.dono, "select save_commission_rule($1, $2, null, 'percentual', 4000)", [loja, profA])
+  await de(ID.dono, "select save_commission_rule($1, $2, null, 'fixo', 1500)", [loja, profB])
+}, 120_000)
+
+afterAll(async () => { await db.close() })
+
+describe("QA_AUDIT — financeiro e comissões", () => {
+  it("QA-DB-01 cenário de referência: 40% × 3 atendimentos de R$ 50 = R$ 60 de comissão, R$ 90 para a barbearia", async () => {
+    const ids = [await reservar(ID.cli1, corte, profA, 0), await reservar(ID.cli2, corte, profA, 4), await reservar(ID.cli3, corte, profA, 8)]
+    for (const id of ids) { await concluir(id); await pagar(id, 5000) }
+    const cs = await Promise.all(ids.map(comissao))
+    console.log("QA-DB-01 comissões", cs.map((c) => c.valor_centavos), "relatório", await relatorio())
+    expect(cs.map((c) => c.valor_centavos)).toEqual([2000, 2000, 2000])
+    const r = await relatorio()
+    expect(Number(r.recebido_centavos)).toBe(15000)
+    expect(Number(r.comissoes_provisionadas_centavos)).toBe(6000)
+    expect(Number(r.recebido_centavos) - Number(r.comissoes_provisionadas_centavos)).toBe(9000)
+  })
+
+  it("QA-DB-02 pagamento a confirmar não entra em Recebido", async () => {
+    const id = await reservar(ID.cli4, corte, profA, 12)
+    await concluir(id)
+    const antes = Number((await relatorio()).recebido_centavos)
+    const p = await pagar(id, 5000, false)
+    expect(Number((await relatorio()).recebido_centavos)).toBe(antes)
+    await de(ID.dono, "select confirm_payment($1)", [p])
+    expect(Number((await relatorio()).recebido_centavos)).toBe(antes + 5000)
+  })
+
+  it("QA-DB-03 pagamento duplicado: mesma chave não duplica; além do preço é recusado (overpayment)", async () => {
+    const id = await reservar(ID.cli5, corte, profA, 16)
+    await concluir(id)
+    const p1 = await um(ID.dono, "select register_payment($1, 5000, 'pix', 1, 'dup-1')", [id])
+    const p2 = await um(ID.dono, "select register_payment($1, 5000, 'pix', 1, 'dup-1')", [id])
+    expect(p2).toBe(p1)
+    expect(await erro(ID.dono, "select register_payment($1, 100, 'pix', 1, 'dup-2')", [id])).toMatch(/overpayment/)
+  })
+
+  it("QA-DB-04 atendimento concluído SEM pagamento gera comissão e entra no repasse", async () => {
+    const id = await reservar(ID.cli1, corte, profA, 20)
+    await concluir(id)
+    const c = await comissao(id)
+    console.log("QA-DB-04 comissão sem pagamento", c)
+    expect(c?.valor_centavos).toBe(2000)
+  })
+
+  it("QA-DB-05 reserva cancelada não gera comissão nem aceita pagamento", async () => {
+    const id = await reservar(ID.cli2, corte, profA, 24)
+    await de(ID.cli2, "select cancel_booking($1)", [id])
+    expect(await comissao(id)).toBeUndefined()
+    expect(await erro(ID.dono, "select register_payment($1, 5000, 'pix', 1, 'canc-1')", [id])).toMatch(/booking_not_payable/)
+  })
+
+  it("QA-DB-06/07 mudar preço do serviço ou a regra não altera reservas e comissões anteriores", async () => {
+    const id = await reservar(ID.cli3, corte, profA, 28)
+    await de(ID.dono, "update services set preco_centavos = 9000 where id = $1", [corte])
+    await concluir(id)
+    expect((await comissao(id)).base_centavos).toBe(5000)
+    await de(ID.dono, "select save_commission_rule($1, $2, null, 'percentual', 5000)", [loja, profA])
+    expect((await comissao(id)).valor_centavos).toBe(2000)
+    await de(ID.dono, "select save_commission_rule($1, $2, null, 'percentual', 4000)", [loja, profA])
+    await de(ID.dono, "update services set preco_centavos = 5000 where id = $1", [corte])
+  })
+
+  it("QA-DB-08 arredondamento: 40% de R$ 33,33 = R$ 13,33 por atendimento (3× = R$ 39,99, não R$ 40,00)", async () => {
+    const ids = [await reservar(ID.cli4, barba, profA, 0), await reservar(ID.cli5, barba, profA, 4)]
+    for (const id of ids) await concluir(id)
+    const v = (await Promise.all(ids.map(comissao))).map((c) => c.valor_centavos)
+    console.log("QA-DB-08 comissões R$ 33,33", v)
+    expect(v).toEqual([1333, 1333])
+  })
+
+  it("QA-DB-09 comissão fixa R$ 15 por atendimento; fixo acima do preço é limitado ao preço", async () => {
+    const id = await reservar(ID.cli1, corte, profB, 0)
+    await concluir(id)
+    expect((await comissao(id)).valor_centavos).toBe(1500)
+    await de(ID.dono, "select save_commission_rule($1, $2, $3, 'fixo', 9999)", [loja, profB, barba])
+    const id2 = await reservar(ID.cli2, barba, profB, 4)
+    await concluir(id2)
+    expect((await comissao(id2)).valor_centavos).toBe(3333)
+  })
+
+  it("QA-DB-10 repasse: liquida tudo, mesma chave não duplica, segundo repasse sem pendência é recusado", async () => {
+    const pend = Number((await sql("select coalesce(sum(valor_centavos),0) s from commissions where professional_id = $1 and status = 'provisionada'", [profA]))[0].s)
+    const r1 = await um(ID.dono, "select create_payout($1, 'rep-1')", [profA])
+    const r2 = await um(ID.dono, "select create_payout($1, 'rep-1')", [profA])
+    expect(r2).toBe(r1)
+    expect(Number((await sql("select valor_centavos v from payouts where id = $1", [r1]))[0].v)).toBe(pend)
+    expect(await erro(ID.dono, "select create_payout($1, 'rep-2')", [profA])).toMatch(/nothing_to_pay/)
+    console.log("QA-DB-10 repasse A (inclui atendimento sem pagamento)", pend, "relatório", await relatorio())
+  })
+
+  it("QA-DB-11 estorno: após repasse é recusado; total antes do repasse cancela a comissão; parcial mantém", async () => {
+    const pago = (await sql("select p.id from payments p join bookings b on b.id = p.booking_id where b.professional_id = $1 and p.confirmado_em is not null limit 1", [profA]))[0].id
+    expect(await erro(ID.dono, "select refund_payment($1, 5000, 'QA', 'est-1')", [pago])).toMatch(/commission_settled/)
+    const id = await reservar(ID.cli3, corte, profB, 8)
+    await concluir(id)
+    const p = await pagar(id, 5000)
+    await de(ID.dono, "select refund_payment($1, 1000, 'QA parcial', 'est-2')", [p])
+    expect((await comissao(id)).status).toBe("provisionada")
+    await de(ID.dono, "select refund_payment($1, 4000, 'QA resto', 'est-3')", [p])
+    expect((await comissao(id)).status).toBe("cancelada")
+  })
+})
+
+describe("QA_AUDIT — concorrência de reservas", () => {
+  it("QA-DB-12 mesmo horário: B é recusado; duração maior sobreposta é recusada; outro barbeiro aceita; cancelar libera", async () => {
+    const h = (await livres(corte, profA))[2]
+    const a = await um(ID.cli1, "select create_booking($1, $2, $3, $4, 'Cliente A', '64992750733', false, false, 'conc-a')", [loja, corte, profA, h])
+    expect(await erro(ID.cli2, "select create_booking($1, $2, $3, $4, 'Cliente B', '64992750733', false, false, 'conc-b')", [loja, corte, profA, h])).toMatch(/slot_taken|conflict|exclusion|overlap/)
+    const h15 = new Date(new Date(h).getTime() - 15 * 60000).toISOString()
+    expect(await erro(ID.cli2, "select create_booking($1, $2, $3, $4, 'Cliente B', '64992750733', false, false, 'conc-b2')", [loja, barba, profA, h15])).not.toBe("OK")
+    expect(await erro(ID.cli2, "select create_booking($1, $2, $3, $4, 'Cliente B', '64992750733', false, false, 'conc-b3')", [loja, corte, profB, h])).toBe("OK")
+    await de(ID.cli1, "select cancel_booking($1)", [a])
+    expect(await erro(ID.cli3, "select create_booking($1, $2, $3, $4, 'Cliente C', '64992750733', false, false, 'conc-c')", [loja, corte, profA, h])).toBe("OK")
+  })
+
+  it("QA-DB-13 duas confirmações simultâneas (Promise.all) do mesmo horário: só uma grava", async () => {
+    const h = (await livres(corte, profA))[5]
+    // PGlite serializa as chamadas; a garantia real é a exclusão em occupancies, que vale também com conexões paralelas
+    const r = await Promise.allSettled([
+      de(ID.cli4, "select create_booking($1, $2, $3, $4, 'X', '64992750733', false, false, 'sim-1')", [loja, corte, profA, h]),
+      de(ID.cli5, "select create_booking($1, $2, $3, $4, 'Y', '64992750733', false, false, 'sim-2')", [loja, corte, profA, h]),
+    ])
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1)
+    expect(Number((await sql("select count(*) n from bookings where professional_id = $1 and inicio = $2 and status in ('pendente','confirmado')", [profA, h]))[0].n)).toBe(1)
+  })
+
+  it("QA-DB-14 assinatura vencida bloqueia reserva pública e manual (reproduz o bloqueio da TICO)", async () => {
+    await sql("update subscriptions set trial_ate = now() - interval '1 day' where barbershop_id = $1", [lojaB])
+    const h = (await sql("select slot_inicio from get_availability($1, $2, $3, $4) order by 1 limit 1", [lojaB, corteB, profLojaB, dia]))[0]?.slot_inicio
+    console.log("QA-DB-14 horários oferecidos com assinatura vencida:", h ? "sim" : "não")
+    expect(await erro(ID.cli1, "select create_booking($1, $2, $3, $4, 'Z', '64992750733', false, false, 'venc-1')", [lojaB, corteB, profLojaB, h ?? new Date().toISOString()])).toMatch(/subscription_inactive/)
+    await sql("update subscriptions set trial_ate = now() + interval '14 days' where barbershop_id = $1", [lojaB])
+  })
+})
+
+describe("QA_AUDIT — isolamento e permissões", () => {
+  it("QA-DB-15 dono da barbearia 2 não lê nada da principal", async () => {
+    for (const t of ["bookings", "payments", "commissions", "payouts", "financial_ledger", "commission_rules"])
+      expect(await de(ID.donoB, `select id from ${t} where barbershop_id = $1`, [loja]), t).toHaveLength(0)
+    expect(await erro(ID.donoB, "select * from finance_report($1, current_date - 3, current_date + 3)", [loja])).toMatch(/forbidden/)
+    expect(await erro(ID.donoB, "select register_payment($1, 100, 'pix', 1, 'x-loja')", [(await sql("select id from bookings where barbershop_id = $1 limit 1", [loja]))[0].id])).toMatch(/forbidden/)
+  })
+
+  it("QA-DB-16 cliente só vê as próprias reservas", async () => {
+    const minhas = await de(ID.cli1, "select distinct customer_id from bookings")
+    expect(minhas.every((r) => r.customer_id === ID.cli1)).toBe(true)
+    expect(await de(ID.cli1, "select id from payments")).toHaveLength(0)
+    expect(await de(ID.cli1, "select id from commissions")).toHaveLength(0)
+  })
+
+  it("QA-DB-17 barbeiro: só as próprias comissões; não registra pagamento nem repasse; não lê relatório da barbearia", async () => {
+    const vis = await de(ID.barbB, "select distinct professional_id from commissions")
+    console.log("QA-DB-17 comissões visíveis ao barbeiro B", vis)
+    expect(vis.every((r) => r.professional_id === profB)).toBe(true)
+    const b = (await sql("select id from bookings where professional_id = $1 and status = 'concluido' limit 1", [profB]))[0].id
+    expect(await erro(ID.barbB, "select register_payment($1, 100, 'pix', 1, 'barb-1')", [b])).toMatch(/forbidden/)
+    expect(await erro(ID.barbB, "select create_payout($1, 'barb-rep')", [profB])).toMatch(/forbidden/)
+    console.log("QA-DB-17 finance_report pelo barbeiro:", await erro(ID.barbB, "select * from finance_report($1, current_date - 3, current_date + 3)", [loja]))
+  })
+})

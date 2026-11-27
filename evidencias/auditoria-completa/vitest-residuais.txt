@@ -1,0 +1,12 @@
+
+ RUN  v5.1.0 /Users/diogomota/Documents/GitHub/Barberia AI
+
+
+ Test Files  114 passed (114)
+      Tests  1395 passed (1395)
+   Start at  06:56:12
+   Duration  96.43s (tests 80%, import 10%, environment 6%, setup 3%, transform 1%)
+
+    Isolate  114 workers spawned · ~550ms startup each (spawn + environment, per file)
+             at least ~8.41s faster with isolate: false — reuses workers across files instead of one per file
+

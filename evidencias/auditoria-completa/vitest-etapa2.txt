@@ -1,0 +1,256 @@
+
+ RUN  v5.1.0 /Users/diogomota/Documents/GitHub/Barberia AI
+
+································································································································································································stderr | src/tests/catalog-pages.test.tsx > Criar barbearia > sugere o endereço a partir do nome até o usuário editá-lo
+An update to Shell inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to Shell inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+···································································································································································································································································································································································································································································································································································································································································································································stderr | src/routes.test.tsx > endereços públicos sem /e/ > as rotas do sistema têm prioridade sobre /:slug
+An update to PublicHeader inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ClientLogin inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to PublicHeader inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to AcceptInvite inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to AuthGuard inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to AuthGuard inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to PublicHeader inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to PublicShop inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to DeleteAccountDialog inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ClientHeader inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ClientBookings inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+····························································································································································································································································································································································································································································
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 6 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: The "event" argument must be an instance of Event. Received an instance of Event
+ ❯ WebSocket.dispatchEvent node:internal/event_target:771:13
+ ❯ fireEvent node_modules/undici/lib/web/websocket/util.js:69:10
+ ❯ WebSocket.#onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:529:5
+ ❯ Object.onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:83:85
+ ❯ Object.processResponse node_modules/undici/lib/web/websocket/connection.js:225:15
+ ❯ node_modules/undici/lib/web/fetch/index.js:1111:19
+ ❯ processTicksAndRejections node:internal/process/task_queues:104:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_INVALID_ARG_TYPE' }
+This error originated in "src/tests/catalog-pages.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "'Mais vendidos' sem nenhuma venda explica o vazio em vez de inventar". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: The "event" argument must be an instance of Event. Received an instance of Event
+ ❯ WebSocket.dispatchEvent node:internal/event_target:771:13
+ ❯ fireEvent node_modules/undici/lib/web/websocket/util.js:69:10
+ ❯ WebSocket.#onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:529:5
+ ❯ Object.onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:83:85
+ ❯ Object.processResponse node_modules/undici/lib/web/websocket/connection.js:225:15
+ ❯ node_modules/undici/lib/web/fetch/index.js:1111:19
+ ❯ processTicksAndRejections node:internal/process/task_queues:104:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_INVALID_ARG_TYPE' }
+This error originated in "src/tests/booking-pages.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "explica quando o prazo de cancelamento já passou". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: The "event" argument must be an instance of Event. Received an instance of Event
+ ❯ WebSocket.dispatchEvent node:internal/event_target:771:13
+ ❯ fireEvent node_modules/undici/lib/web/websocket/util.js:69:10
+ ❯ WebSocket.#onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:529:5
+ ❯ Object.onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:83:85
+ ❯ Object.processResponse node_modules/undici/lib/web/websocket/connection.js:225:15
+ ❯ node_modules/undici/lib/web/fetch/index.js:1111:19
+ ❯ processTicksAndRejections node:internal/process/task_queues:104:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_INVALID_ARG_TYPE' }
+This error originated in "src/tests/booking-pages.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "explica quando o prazo de cancelamento já passou". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: The "event" argument must be an instance of Event. Received an instance of Event
+ ❯ WebSocket.dispatchEvent node:internal/event_target:771:13
+ ❯ fireEvent node_modules/undici/lib/web/websocket/util.js:69:10
+ ❯ WebSocket.#onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:529:5
+ ❯ Object.onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:83:85
+ ❯ Object.processResponse node_modules/undici/lib/web/websocket/connection.js:225:15
+ ❯ node_modules/undici/lib/web/fetch/index.js:1111:19
+ ❯ processTicksAndRejections node:internal/process/task_queues:104:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_INVALID_ARG_TYPE' }
+This error originated in "src/app/Shell.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "a barra inferior mantém os 5 destinos do Design System". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: The "event" argument must be an instance of Event. Received an instance of Event
+ ❯ WebSocket.dispatchEvent node:internal/event_target:771:13
+ ❯ fireEvent node_modules/undici/lib/web/websocket/util.js:69:10
+ ❯ WebSocket.#onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:529:5
+ ❯ Object.onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:83:85
+ ❯ Object.processResponse node_modules/undici/lib/web/websocket/connection.js:225:15
+ ❯ node_modules/undici/lib/web/fetch/index.js:1111:19
+ ❯ processTicksAndRejections node:internal/process/task_queues:104:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_INVALID_ARG_TYPE' }
+This error originated in "src/features/messaging/pages/Messages.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "Manter fecha sem apagar; clicar na lixeira não abre o pop-up da reserva". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+
+⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯
+TypeError: The "event" argument must be an instance of Event. Received an instance of Event
+ ❯ WebSocket.dispatchEvent node:internal/event_target:771:13
+ ❯ fireEvent node_modules/undici/lib/web/websocket/util.js:69:10
+ ❯ WebSocket.#onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:529:5
+ ❯ Object.onConnectionEstablished node_modules/undici/lib/web/websocket/websocket.js:83:85
+ ❯ Object.processResponse node_modules/undici/lib/web/websocket/connection.js:225:15
+ ❯ node_modules/undici/lib/web/fetch/index.js:1111:19
+ ❯ processTicksAndRejections node:internal/process/task_queues:104:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_INVALID_ARG_TYPE' }
+This error originated in "src/features/home/pages/Home.test.tsx" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.
+The last test to run before this error was "esconde os indicadores internos de quem só é cliente". This means either:
+- the error was thrown while Vitest was running this test, or
+- the error was thrown after the test completed, and this was the most recent test at that point.
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  109 passed (109)
+      Tests  1343 passed (1343)
+     Errors  6 errors
+   Start at  17:29:48
+   Duration  77.50s (tests 74%, import 13%, environment 9%, setup 3%, transform 1%)
+
+    Isolate  109 workers spawned · ~603ms startup each (spawn + environment, per file)
+             at least ~8.78s faster with isolate: false — reuses workers across files instead of one per file
+

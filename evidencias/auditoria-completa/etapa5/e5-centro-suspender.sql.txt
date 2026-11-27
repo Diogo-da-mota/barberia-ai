@@ -1,0 +1,1 @@
+update public.subscriptions s set status = 'suspensa' from public.barbershops b where b.id = s.barbershop_id and b.slug = 'qa-e5-centro' returning s.status;

@@ -1,0 +1,13 @@
+-- Prova da limpeza de 1 hora em produção: envelhece SÓ os sinais das QA e gera um sinal novo (bloqueio QA criado e removido)
+create temp table r_prune as
+select (select count(*) from public.realtime_signals) total_antes,
+       (select count(*) from public.realtime_signals s join public.barbershops b on b.id = s.barbershop_id where b.slug like 'qa-e5-%') qa_antes,
+       (select count(*) from public.realtime_signals where criado_em < now() - interval '1 hour') velhos_antes;
+update public.realtime_signals s set criado_em = now() - interval '2 hours' from public.barbershops b where b.id = s.barbershop_id and b.slug like 'qa-e5-%';
+select set_config('request.jwt.claim.sub', (select owner_id::text from public.barbershops where slug = 'babearia-do-tico'), false);
+select public.delete_block(public.create_block(b.id, p.id, (current_date + 2 + time '09:00') at time zone b.fuso, (current_date + 2 + time '09:30') at time zone b.fuso, 'prova limpeza'))
+from public.barbershops b join public.professionals p on p.barbershop_id = b.id and p.nome = 'Carlos QA' where b.slug = 'qa-e5-centro';
+select a.*, (select count(*) from public.realtime_signals) total_depois,
+       (select count(*) from public.realtime_signals where criado_em < now() - interval '1 hour') velhos_depois,
+       (select count(*) from public.realtime_signals s join public.barbershops b on b.id = s.barbershop_id where b.slug like 'qa-e5-%') qa_depois
+from r_prune a;

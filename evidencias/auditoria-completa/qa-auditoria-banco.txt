@@ -1,0 +1,68 @@
+
+ RUN  v5.1.0 /Users/diogomota/Documents/GitHub/Barberia AI
+
+stdout | supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-01 cenário de referência: 40% × 3 atendimentos de R$ 50 = R$ 60 de comissão, R$ 90 para a barbearia
+QA-DB-01 comissões [ 2000, 2000, 2000 ] relatório {
+  previsto_centavos: 15000,
+  recebido_centavos: 15000,
+  custos_centavos: 0,
+  comissoes_provisionadas_centavos: 6000,
+  comissoes_liquidadas_centavos: 0,
+  resultado_estimado_centavos: 9000,
+  despesas_a_pagar_centavos: 0
+}
+
+stdout | supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-04 atendimento concluído SEM pagamento gera comissão e entra no repasse
+QA-DB-04 comissão sem pagamento {
+  base_centavos: 5000,
+  regra_tipo: 'percentual',
+  regra_valor: 4000,
+  valor_centavos: 2000,
+  status: 'provisionada'
+}
+
+stdout | supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-08 arredondamento: 40% de R$ 33,33 = R$ 13,33 por atendimento (3× = R$ 39,99, não R$ 40,00)
+QA-DB-08 comissões R$ 33,33 [ 1333, 1333 ]
+
+stdout | supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-10 repasse: liquida tudo, mesma chave não duplica, segundo repasse sem pendência é recusado
+QA-DB-10 repasse A (inclui atendimento sem pagamento) 16666 relatório {
+  previsto_centavos: 49999,
+  recebido_centavos: 20000,
+  custos_centavos: 0,
+  comissoes_provisionadas_centavos: 4833,
+  comissoes_liquidadas_centavos: 16666,
+  resultado_estimado_centavos: -1499,
+  despesas_a_pagar_centavos: 0
+}
+
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-01 cenário de referência: 40% × 3 atendimentos de R$ 50 = R$ 60 de comissão, R$ 90 para a barbearia 42ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-02 pagamento a confirmar não entra em Recebido 8ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-03 pagamento duplicado: mesma chave não duplica; além do preço é recusado (overpayment) 6ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-04 atendimento concluído SEM pagamento gera comissão e entra no repasse 5ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-05 reserva cancelada não gera comissão nem aceita pagamento 5ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-06/07 mudar preço do serviço ou a regra não altera reservas e comissões anteriores 6ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-08 arredondamento: 40% de R$ 33,33 = R$ 13,33 por atendimento (3× = R$ 39,99, não R$ 40,00) 7ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-09 comissão fixa R$ 15 por atendimento; fixo acima do preço é limitado ao preço 7ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-10 repasse: liquida tudo, mesma chave não duplica, segundo repasse sem pendência é recusado 6ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — financeiro e comissões > QA-DB-11 estorno: após repasse é recusado; total antes do repasse cancela a comissão; parcial mantém 9ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — concorrência de reservas > QA-DB-12 mesmo horário: B é recusado; duração maior sobreposta é recusada; outro barbeiro aceita; cancelar libera 7ms
+stdout | supabase/tests/qa-auditoria.test.ts > QA_AUDIT — concorrência de reservas > QA-DB-14 assinatura vencida bloqueia reserva pública e manual (reproduz o bloqueio da TICO)
+QA-DB-14 horários oferecidos com assinatura vencida: sim
+
+stdout | supabase/tests/qa-auditoria.test.ts > QA_AUDIT — isolamento e permissões > QA-DB-17 barbeiro: só as próprias comissões; não registra pagamento nem repasse; não lê relatório da barbearia
+QA-DB-17 comissões visíveis ao barbeiro B [ { professional_id: 'f673a7c9-bc3e-4dc6-9611-01bf53ef47b8' } ]
+
+stdout | supabase/tests/qa-auditoria.test.ts > QA_AUDIT — isolamento e permissões > QA-DB-17 barbeiro: só as próprias comissões; não registra pagamento nem repasse; não lê relatório da barbearia
+QA-DB-17 finance_report pelo barbeiro: forbidden
+
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — concorrência de reservas > QA-DB-13 duas confirmações simultâneas (Promise.all) do mesmo horário: só uma grava 3ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — concorrência de reservas > QA-DB-14 assinatura vencida bloqueia reserva pública e manual (reproduz o bloqueio da TICO) 2ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — isolamento e permissões > QA-DB-15 dono da barbearia 2 não lê nada da principal 5ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — isolamento e permissões > QA-DB-16 cliente só vê as próprias reservas 2ms
+ ✓ supabase/tests/qa-auditoria.test.ts > QA_AUDIT — isolamento e permissões > QA-DB-17 barbeiro: só as próprias comissões; não registra pagamento nem repasse; não lê relatório da barbearia 2ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  14:26:01
+   Duration  1.63s (tests 96%, setup 3%, import 1%)
+

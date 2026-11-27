@@ -1,0 +1,7 @@
+begin;
+update public.bookings bk set inicio = (current_date + time '05:30') at time zone 'America/Sao_Paulo', fim = (current_date + time '06:00') at time zone 'America/Sao_Paulo'
+from public.barbershops b where b.id = bk.barbershop_id and b.slug = 'qa-e5-centro' and bk.cliente_nome = 'Maria' and bk.status = 'confirmado';
+update public.occupancies o set periodo = tstzrange(bk.inicio, bk.fim, '[)') from public.bookings bk join public.barbershops b on b.id = bk.barbershop_id
+where b.slug = 'qa-e5-centro' and bk.cliente_nome = 'Maria' and o.id = bk.occupancy_id;
+commit;
+select bk.id, to_char(bk.inicio at time zone 'America/Sao_Paulo', 'HH24:MI') inicio, bk.status from public.bookings bk join public.barbershops b on b.id = bk.barbershop_id where b.slug = 'qa-e5-centro';

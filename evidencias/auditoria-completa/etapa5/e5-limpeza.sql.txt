@@ -1,0 +1,54 @@
+-- Etapa 5: limpeza do cenário fictício (autorizada pelo usuário: "Apagar tudo das QA").
+-- Uma transação: confere ids/slugs/nomes, desliga SÓ os 2 gatilhos de imutabilidade, apaga SÓ as linhas das 2 barbearias
+-- QA (pelo id), religa os gatilhos, apaga as 4 contas fictícias e confere que nada da TICO mudou. Tudo ou nada.
+begin;
+create temp table e5_tico_antes as
+select (select count(*) from public.bookings where barbershop_id = t.id) reservas, (select count(*) from public.payments where barbershop_id = t.id) pagamentos,
+       (select count(*) from public.financial_ledger where barbershop_id = t.id) razao, (select count(*) from public.expenses where barbershop_id = t.id) despesas,
+       (select count(*) from public.memberships where barbershop_id = t.id) vinculos
+from public.barbershops t where t.slug = 'babearia-do-tico';
+
+do $$
+declare
+  qa constant uuid[] := array['971b37e5-8317-4023-9b94-d222f411c3bd', 'c750a03f-ea6f-4b02-b709-df55b84612fd']::uuid[];
+  ficticios constant uuid[] := array['e5000000-0000-4000-8000-0000000000b1', 'e5000000-0000-4000-8000-0000000000c1', 'e5000000-0000-4000-8000-0000000000c2', 'e5000000-0000-4000-8000-0000000000c3']::uuid[];
+begin
+  if (select count(*) from public.barbershops where (id, slug, nome) in (('971b37e5-8317-4023-9b94-d222f411c3bd'::uuid, 'qa-e5-centro', 'QA E5 Centro'), ('c750a03f-ea6f-4b02-b709-df55b84612fd'::uuid, 'qa-e5-norte', 'QA E5 Norte'))) <> 2 then
+    raise exception 'barbearias QA não conferem; nada foi apagado';
+  end if;
+  if (select count(*) from auth.users where id = any(ficticios) and email like 'qa-e5-%@example.test') <> 4 then
+    raise exception 'contas fictícias não conferem; nada foi apagado';
+  end if;
+  if exists (select 1 from public.bookings where customer_id = any(ficticios) and not barbershop_id = any(qa)) then
+    raise exception 'conta fictícia com reserva fora das QA; nada foi apagado';
+  end if;
+
+  alter table public.financial_ledger disable trigger financial_ledger_immutable;
+  alter table public.expense_events disable trigger expense_events_immutable;
+  delete from public.financial_ledger where barbershop_id = any(qa);
+  delete from public.expense_events where barbershop_id = any(qa);
+  delete from public.refunds where barbershop_id = any(qa);
+  delete from public.commissions where barbershop_id = any(qa);
+  delete from public.payouts where barbershop_id = any(qa);
+  delete from public.payments where barbershop_id = any(qa);
+  delete from public.expenses where barbershop_id = any(qa);
+  delete from public.expense_recurrences where barbershop_id = any(qa);
+  delete from public.bookings where barbershop_id = any(qa);
+  delete from public.barbershops where id = any(qa);
+  alter table public.financial_ledger enable trigger financial_ledger_immutable;
+  alter table public.expense_events enable trigger expense_events_immutable;
+
+  delete from auth.users where id = any(ficticios);
+end $$;
+
+select
+  (select count(*) from public.barbershops where slug like 'qa-e5-%') barbearias_qa,
+  (select count(*) from auth.users where email like 'qa-e5-%') contas_ficticias,
+  (select count(*) from public.financial_ledger where barbershop_id in ('971b37e5-8317-4023-9b94-d222f411c3bd', 'c750a03f-ea6f-4b02-b709-df55b84612fd')) razao_qa,
+  (select count(*) from public.memberships m join public.barbershops t on t.id = m.barbershop_id where t.owner_id = (select owner_id from public.barbershops where slug = 'babearia-do-tico') or m.profile_id = (select owner_id from public.barbershops where slug = 'babearia-do-tico')) vinculos_do_usuario,
+  (select string_agg(tgname || '=' || tgenabled::text, ',') from pg_trigger where tgname in ('financial_ledger_immutable', 'expense_events_immutable')) gatilhos,
+  (select row_to_json(a) from e5_tico_antes a) tico_antes,
+  (select row_to_json(x) from (select (select count(*) from public.bookings where barbershop_id = t.id) reservas, (select count(*) from public.payments where barbershop_id = t.id) pagamentos,
+       (select count(*) from public.financial_ledger where barbershop_id = t.id) razao, (select count(*) from public.expenses where barbershop_id = t.id) despesas,
+       (select count(*) from public.memberships where barbershop_id = t.id) vinculos from public.barbershops t where t.slug = 'babearia-do-tico') x) tico_depois;
+commit;
