@@ -165,3 +165,26 @@ describe("Sua barbearia: logo à esquerda do título e botão à direita", () =>
     expect(screen.getByText("Inativa")).toBeInTheDocument()
   })
 })
+
+// Etapa 7 (plano comercial): profissional novo nasce SEM horário (working_hours só existe depois de salvar a aba Horários),
+// e sem horário a página pública não abre nenhuma vaga. O Início mostra o que falta até a barbearia poder receber reserva.
+describe("primeiros passos da barbearia nova", () => {
+  it("mostra só o que falta, com o caminho de cada passo", () => {
+    open(view({ setup: { servicos: true, profissionais: true, horarios: false } }))
+    const passos = screen.getByRole("list", { name: "Primeiros passos" })
+    expect(screen.getByText("2 de 3 concluídos. Falta pouco para receber a primeira reserva.")).toBeInTheDocument()
+    expect(within(passos).getByText("Cadastre um serviço")).toHaveTextContent("(concluído)")
+    expect(within(passos).getByText("Defina os horários de atendimento")).not.toHaveTextContent("(concluído)")
+    expect(within(passos).getAllByRole("link", { name: /Abrir/ }).map((a) => a.getAttribute("href"))).toEqual(["/equipe"])
+  })
+
+  it("some quando serviço, profissional e horário existem, e não aparece sem os dados", () => {
+    open(view({ setup: { servicos: true, profissionais: true, horarios: true } }))
+    expect(screen.queryByRole("list", { name: "Primeiros passos" })).not.toBeInTheDocument()
+  })
+
+  it("não aparece para quem não é da gestão (sem os dados)", () => {
+    open(view({ isManager: false, setup: null }))
+    expect(screen.queryByRole("list", { name: "Primeiros passos" })).not.toBeInTheDocument()
+  })
+})

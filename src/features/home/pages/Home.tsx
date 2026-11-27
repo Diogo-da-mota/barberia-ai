@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { fetchMyBookings, fetchShopBookings, fetchShopHours } from "@/features/booking/api"
+import { fetchProfessionals, fetchServices } from "@/features/catalog/api"
 import { fetchReport } from "@/features/finance/api"
 import { monthRange } from "@/features/finance/domain"
 import { computeOccupancy, computeStats, isActive } from "@/features/booking/domain"
@@ -35,6 +36,17 @@ export function Home() {
   })
   const isManager = manager?.papel === "proprietario" || manager?.papel === "gerente"
   const hours = useQuery({ queryKey: ["shop-hours", manager?.id], queryFn: () => fetchShopHours(manager!.id), enabled: isManager })
+  // primeiros passos: as mesmas consultas de Serviços e Equipe (o cache é compartilhado e se atualiza com os cadastros)
+  const services = useQuery({ queryKey: ["services", manager?.id], queryFn: () => fetchServices(manager!.id), enabled: isManager })
+  const team = useQuery({ queryKey: ["professionals", manager?.id], queryFn: () => fetchProfessionals(manager!.id), enabled: isManager })
+  const ativos = team.data?.status === "ok" ? team.data.data.filter((p) => p.ativo) : []
+  const setup = isManager && services.data?.status === "ok" && team.data?.status === "ok" && hours.data
+    ? {
+        servicos: services.data.data.some((s) => s.ativo),
+        profissionais: ativos.some((p) => p.service_ids.length > 0),
+        horarios: hours.data.some((h) => ativos.some((p) => p.id === h.professional_id)),
+      }
+    : null
   const range = monthRange(new Date(), tz)
   // Recebido no mês (só confirmado): relatório financeiro real, só para a gestão
   const report = useQuery({ queryKey: ["finance-report", manager?.id, range.de, range.ate], queryFn: () => fetchReport(manager!.id, range.de, range.ate), enabled: isManager })
@@ -60,7 +72,7 @@ export function Home() {
     <HomeView
       name={name} result={result} isError={barbershops.isError} isRetrying={barbershops.isFetching} onRetry={() => void barbershops.refetch()}
       customerOnly={customerOnly} isManager={isManager} siteSlug={siteSlug} tz={tz} rows={rows} allBookings={bookings.data ?? []}
-      stats={stats} occupancy={occupancy} received={received} logoUrl={logoUrl}
+      stats={stats} occupancy={occupancy} received={received} logoUrl={logoUrl} setup={setup}
     />
   )
 }

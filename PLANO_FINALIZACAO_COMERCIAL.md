@@ -15,7 +15,7 @@ Status possíveis: pendente · em execução · concluída · bloqueada.
 | 4 | Finalizar WhatsApp | avisos de cancelamento, reagendamento e conclusão | sem duplicar, sem enviar antigo, desligado por padrão, testes | aplicar 0066 + publicar + aprovar textos | código pronto (aguarda autorização) |
 | 5 | Cobrança e assinaturas | assinatura paga pelo provedor, validada no servidor | checkout sandbox, webhook autenticado, estados corretos | escolha do provedor, sandbox, preços | aguarda escolha do provedor |
 | 6 | Landing Ordem | revisar a landing existente | sem promessa falsa, responsiva, SEO, links | autorização para publicar | revisada (publicação aguarda autorização) |
-| 7 | Onboarding | proprietário começa sozinho | jornada de 12 passos sem obstáculo comprovado | — | pendente |
+| 7 | Onboarding | proprietário começa sozinho | jornada de 12 passos sem obstáculo comprovado | — | concluída (local) |
 | 8 | Validação comercial | ponta a ponta com sandbox | fluxos novos + integrações validados, dados fictícios removidos | etapas 2–5 | pendente |
 | 9 | Versionamento e publicação | versão final pronta | suíte, tsc, eslint, build, diffs, ordem de publicação e reversão | autorização para publicar | pendente |
 | 10 | Piloto comercial | processo e indicadores | guia de entrada e indicadores com dados existentes | — | pendente |
@@ -360,3 +360,45 @@ abaixo).
    nomes dos projetos na Vercel e no Supabase.
 
 **Commit:** `feat(branding)`. **Produção:** nada alterado.
+
+---
+
+## Etapa 7 — Entrada de novas barbearias
+
+**Status:** concluída localmente (sem migration). A conferência no navegador fica para a Etapa 8.
+
+**Jornada (pelo código):**
+
+| # | Passo | Situação |
+|---|---|---|
+| 1 | Conhecer pela landing | ok (Etapa 6) |
+| 2 | Criar conta | ok: pop-up `/painel/criar-conta`, Google ou e-mail |
+| 3 | Confirmar e-mail | **bloqueado pelo SMTP** (Etapa 3); o Google funciona |
+| 4 | Cadastrar barbearia | ok: conta sem vínculo vê "Criar barbearia" (`/barbearias/nova`) |
+| 5 | Serviços | ok: estado vazio "Nenhum serviço cadastrado" |
+| 6 | Profissionais | ok: estado vazio "Nenhum profissional cadastrado" |
+| 7 | Horários | **obstáculo comprovado** (abaixo) |
+| 8 | Comissões | opcional para a 1ª reserva; Financeiro › Comissões |
+| 9 | Personalizar a página | ok: Meu site (5 modelos, logo, capa, cores) |
+| 10 | Compartilhar o link | ok: Meu site tem "copiar link"; Início tem "Ver meu site" |
+| 11 | Primeira reserva | ok depois de 5–7 (testes de reserva existentes) |
+| 12 | Assinatura | consulta em Mais › Plano; contratação depende da Etapa 5 |
+
+**Obstáculo comprovado:**
+- Um profissional novo nasce **sem horário**: `working_hours` só é gravada ao salvar a aba Horários da Equipe.
+- Sem horário, a página pública não abre nenhuma vaga.
+- Nada no painel indicava isso: o Início só tinha atalhos.
+
+**Correção mínima:**
+- Cartão **Primeiros passos** no Início, só para a gestão (`SetupSteps`). Mostra o que falta (serviço ativo,
+  profissional ativo com serviço, horário de um profissional ativo), com "Abrir" para a tela de cada passo, e **some**
+  quando os três estão feitos.
+- Usa as mesmas consultas de Serviços e Equipe (cache compartilhado) e os horários que o Início já buscava.
+- Correção junto: salvar horários não atualizava `["shop-hours"]`, então a ocupação do Início e das Análises ficava
+  até 5 min com o valor antigo. Agora `WorkingHours` invalida essa consulta.
+
+**Testes:** TDD em `home.test.tsx` (3 casos novos: mostra só o que falta com o caminho certo, some quando completo,
+não aparece fora da gestão); `src/features/home` e `booking/components` 41/41; tsc limpo; ESLint sem avisos novos
+(os 3 de `WorkingHours.tsx` já existiam).
+
+**Commit:** `fix(onboarding)`. **Produção:** nada alterado.

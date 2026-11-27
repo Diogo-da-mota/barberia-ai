@@ -118,7 +118,8 @@ export function WorkingHoursEditor({ professionalId }: { professionalId: string 
   const save = useMutation({
     mutationFn: (intervals: HoursInterval[]) => saveWorkingHours(professionalId, intervals),
     onSuccess: async () => {
-      await Promise.all([queryClient.invalidateQueries({ queryKey: ["working-hours", professionalId] }), queryClient.invalidateQueries({ queryKey: ["slots"] })])
+      // shop-hours: ocupação e primeiros passos do Início, ocupação das Análises
+      await Promise.all([queryClient.invalidateQueries({ queryKey: ["working-hours", professionalId] }), queryClient.invalidateQueries({ queryKey: ["slots"] }), queryClient.invalidateQueries({ queryKey: ["shop-hours"] })])
       toast.success("Horários salvos.")
     },
     onError: (e) => setError(bookingErrorMessage(e)),
