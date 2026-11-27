@@ -1,11 +1,12 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bell, Mail, Send } from "lucide-react"
 import type { MyBarbershop } from "@/features/home/domain"
 import { SettingsCard } from "@/ui/settings-card"
 import { StatusBadge } from "@/ui/finance"
 import { Skeleton } from "@/ui/skeleton"
 import { WhatsAppIcon } from "@/ui/whatsapp-icon"
-import { fetchIntegrations } from "../api"
+import { fetchExtraNotices, fetchIntegrations, saveExtraNotices, type ExtraNotices } from "../api"
+import { toast } from "@/ui/sonner"
 import { whatsappState } from "../domain"
 import { WhatsAppConnect, WhatsAppStateBadge } from "@/features/settings/components/WhatsAppConnect"
 import { useWhatsAppConnection } from "@/features/settings/useWhatsAppConnection"
@@ -17,14 +18,15 @@ import { useReturnSettings } from "../useReturnSettings"
 import { ReminderConfigCard } from "./ReminderConfigCard"
 
 /**
- * Mensagens que o sistema gera para o cliente. `campo`: chave real em barbershops.reminder_config (a mesma dos cards abaixo).
- * Sem `campo`, o aviso ainda não sai pelo WhatsApp (o workflow entrega só confirmações e lembretes): chave desligada e bloqueada.
+ * Mensagens que o sistema gera para o cliente. `campo`: chave real em barbershops.reminder_config (a mesma dos cards abaixo),
+ * o retorno (0020) ou os avisos de cancelamento e conclusão (0066, começam desligados). O reagendamento sempre sai.
+ * Sem o campo no banco, o aviso ainda não sai pelo WhatsApp: chave desligada e bloqueada.
  */
-const CLIENT_MESSAGES: { nome: string; texto: string; campo?: "auto_confirmation" | "auto_reminder" | "retorno" }[] = [
+const CLIENT_MESSAGES: { nome: string; texto: string; campo: "auto_confirmation" | "auto_reminder" | "retorno" | keyof ExtraNotices | "sempre" }[] = [
   { nome: "Confirmação da reserva", texto: "Quando a reserva é confirmada.", campo: "auto_confirmation" },
-  { nome: "Cancelamento", texto: "Quando a reserva é cancelada." },
-  { nome: "Reagendamento", texto: "Quando o horário da reserva muda." },
-  { nome: "Atendimento concluído", texto: "Depois que o atendimento é concluído." },
+  { nome: "Cancelamento", texto: "Quando a reserva é cancelada.", campo: "cancelamento" },
+  { nome: "Reagendamento", texto: "Quando o horário da reserva muda. Sai sempre.", campo: "sempre" },
+  { nome: "Atendimento concluído", texto: "Depois que o atendimento é concluído.", campo: "conclusao" },
   { nome: "Lembrete automático", texto: "No horário configurado antes do atendimento.", campo: "auto_reminder" },
   { nome: "Retorno do cliente", texto: "Quando o cliente fica um tempo sem voltar.", campo: "retorno" },
 ]
@@ -41,6 +43,16 @@ export function NotificationsPanel({ shop }: { shop: MyBarbershop }) {
   const conexao = useWhatsAppConnection(shop.id)
   const avisos = useReminderConfig(shop.id)
   const retorno = useReturnSettings(shop.id)
+  const queryClient = useQueryClient()
+  const extras = useQuery({ queryKey: ["extra-notices", shop.id], queryFn: () => fetchExtraNotices(shop.id), staleTime: 30000 })
+  const salvarExtras = useMutation({
+    mutationFn: (next: ExtraNotices) => saveExtraNotices(shop.id, next),
+    onSuccess: (_, next) => {
+      queryClient.setQueryData(["extra-notices", shop.id], next)
+      toast.success("Aviso atualizado. Vale para o que acontecer a partir de agora.")
+    },
+    onError: () => toast.error("Não foi possível salvar o aviso. Tente novamente."),
+  })
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] xl:items-start">
@@ -53,14 +65,24 @@ export function NotificationsPanel({ shop }: { shop: MyBarbershop }) {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{m.nome}</p>
                   <p className="text-xs text-muted-foreground">{m.texto}</p>
-                  {!m.campo && <p id={`aviso-cliente-${i}`} className="text-xs text-muted-foreground/80">Ainda não sai pelo WhatsApp.</p>}
+                  {(m.campo === "cancelamento" || m.campo === "conclusao") && extras.data === null && (
+                    <p id={`aviso-cliente-${i}`} className="text-xs text-muted-foreground/80">Ainda não sai pelo WhatsApp.</p>
+                  )}
                 </div>
-                {m.campo === "retorno" ? (
+                {m.campo === "cancelamento" || m.campo === "conclusao" ? (
+                  <Switch
+                    checked={extras.data?.[m.campo] ?? false}
+                    onCheckedChange={(v) => extras.data && salvarExtras.mutate({ ...extras.data, [m.campo]: v })}
+                    disabled={!extras.data || salvarExtras.isPending}
+                    aria-label={`Enviar ${m.nome.toLowerCase()} automaticamente`}
+                    aria-describedby={extras.data === null ? `aviso-cliente-${i}` : undefined}
+                  />
+                ) : m.campo === "sempre" ? (
+                  <Switch checked disabled aria-label={`${m.nome}: sempre enviado`} />
+                ) : m.campo === "retorno" ? (
                   <Switch checked={retorno.settings.ativo} onCheckedChange={(v) => retorno.change({ ativo: v })} disabled={!retorno.supported || retorno.saving} aria-label="Enviar retorno do cliente automaticamente" />
-                ) : m.campo ? (
-                  <Switch checked={avisos.config[m.campo]} onCheckedChange={(v) => avisos.change(m.campo as "auto_confirmation" | "auto_reminder", v)} disabled={avisos.saving} aria-label={`Enviar ${m.nome.toLowerCase()} automaticamente`} />
                 ) : (
-                  <Switch checked={false} disabled aria-label={`${m.nome}: ainda não sai pelo WhatsApp`} aria-describedby={`aviso-cliente-${i}`} />
+                  <Switch checked={avisos.config[m.campo]} onCheckedChange={(v) => avisos.change(m.campo as "auto_confirmation" | "auto_reminder", v)} disabled={avisos.saving} aria-label={`Enviar ${m.nome.toLowerCase()} automaticamente`} />
                 )}
               </li>
             ))}

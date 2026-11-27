@@ -65,16 +65,18 @@ describe("lembrete automático", () => {
   })
 })
 
-// F12 (auditoria 2026-11-26): cancelamento, criação, reagendamento e conclusão entram na fila mas NÃO saem pelo WhatsApp
-// (funcionalidade não implementada). A tela não pode dizer "Na fila" para o que nunca vai sair.
-describe("o que a fila envia pelo WhatsApp (mesma regra de claim_whatsapp_outbox, 0045)", () => {
+// F12 (auditoria 2026-11-26): a tela não pode dizer "Na fila" para o que nunca vai sair. 0066 (Etapa 4 comercial):
+// cancelamento e conclusão saem quando a barbearia liga o aviso; desligado, a própria fila cancela ('aviso_desligado').
+describe("o que a fila envia pelo WhatsApp (mesma regra de claim_whatsapp_outbox, 0066)", () => {
   const m = (tipo: string, status = "pendente", max_tentativas = 5, canal = "whatsapp") => ({ tipo, status, max_tentativas, canal })
   it("confirmação, lembretes, retorno e o link de reagendar continuam na fila", () => {
     for (const tipo of ["reserva_confirmada", "lembrete_60min", "lembrete_24h", "reativacao_30"]) expect(sendStatus(m(tipo)), tipo).toBe("pendente")
     expect(sendStatus(m("reserva_reagendada", "pendente", 1))).toBe("pendente")
+    for (const tipo of ["reserva_cancelada", "atendimento_concluido"]) expect(sendStatus(m(tipo)), tipo).toBe("pendente")
+    expect(outboxReasonLabel("aviso_desligado")).toBe("O aviso estava desligado na barbearia quando aconteceu. Nada foi enviado.")
   })
   it("o que não sai vira 'registro' (só pendente; enviado, cancelado e falha ficam como estão)", () => {
-    for (const tipo of ["reserva_cancelada", "reserva_criada", "atendimento_concluido"]) expect(sendStatus(m(tipo)), tipo).toBe("registro")
+    expect(sendStatus(m("reserva_criada")), "reserva_criada").toBe("registro")
     expect(sendStatus(m("reserva_reagendada", "pendente", 5))).toBe("registro")
     expect(sendStatus(m("reserva_cancelada", "cancelado"))).toBe("cancelado")
     expect(sendStatus(m("calendar_upsert", "pendente", 5, "google_calendar"))).toBe("pendente")

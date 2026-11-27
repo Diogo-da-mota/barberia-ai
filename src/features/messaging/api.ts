@@ -113,3 +113,22 @@ export async function saveReturnSettings(shopId: string, s: { ativo: boolean; qu
   const { error } = await supabase.rpc("save_return_settings", { p_barbershop_id: shopId, p_ativo: s.ativo, p_quantidade: s.quantidade, p_unidade: s.unidade, p_texto: s.texto ?? null })
   if (error) throw error
 }
+
+/** Avisos de cancelamento e de atendimento concluído pelo WhatsApp (0066; começam desligados). null: banco sem a 0066. */
+export type ExtraNotices = { cancelamento: boolean; conclusao: boolean }
+
+export async function fetchExtraNotices(shopId: string): Promise<ExtraNotices | null> {
+  const { data, error } = await supabase.from("barbershops").select("aviso_cancelamento_desde, aviso_conclusao_desde").eq("id", shopId).single()
+  if (error) {
+    if (error.code === "42703") return null
+    throw error
+  }
+  const r = data as { aviso_cancelamento_desde: string | null; aviso_conclusao_desde: string | null }
+  return { cancelamento: r.aviso_cancelamento_desde !== null, conclusao: r.aviso_conclusao_desde !== null }
+}
+
+/** Ligar de novo mantém a data da ativação; só sai o que acontecer depois dela (o servidor decide). */
+export async function saveExtraNotices(shopId: string, n: ExtraNotices): Promise<void> {
+  const { error } = await supabase.rpc("save_extra_notices", { p_barbershop_id: shopId, p_cancelamento: n.cancelamento, p_conclusao: n.conclusao })
+  if (error) throw error
+}

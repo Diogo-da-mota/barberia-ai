@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const m = vi.hoisted(() => ({
   fetchOutbox: vi.fn(), fetchOutboxSummary: vi.fn(), fetchIntegrations: vi.fn(), fetchInbound: vi.fn(), deleteOutboxEvent: vi.fn(),
+  fetchExtraNotices: vi.fn(), saveExtraNotices: vi.fn(),
 }))
 vi.mock("../api", () => ({
   fetchOutbox: m.fetchOutbox, fetchOutboxSummary: m.fetchOutboxSummary, fetchIntegrations: m.fetchIntegrations, fetchInbound: m.fetchInbound, deleteOutboxEvent: m.deleteOutboxEvent,
+  fetchExtraNotices: m.fetchExtraNotices, saveExtraNotices: m.saveExtraNotices,
 }))
 vi.mock("@/features/catalog/hooks/useActiveBarbershop", () => ({
   useActiveBarbershop: () => ({ state: "ready", retry: () => {}, isRetrying: false, active: { id: "loja-1", nome: "Barbearia", fuso: "America/Sao_Paulo", papel: "proprietario" }, canManage: true }),
@@ -102,11 +104,11 @@ describe("Central de mensagens: canal, indicadores, filtros e respostas", () => 
   })
 
   it("filtra por estado do envio e diferencia 'na fila' de 'enviada'", async () => {
-    m.fetchOutbox.mockResolvedValue([{ ...row("o1", "Maria Souza"), tipo: "reserva_confirmada", status: "pendente" }, { ...row("o2", "João Lima"), status: "enviado" }, { ...row("o3", "Ana Reis"), status: "falhou", ultimo_erro: "x" }, { ...row("o4", "Rui Prado"), tipo: "reserva_cancelada", status: "pendente" }])
+    m.fetchOutbox.mockResolvedValue([{ ...row("o1", "Maria Souza"), tipo: "reserva_confirmada", status: "pendente" }, { ...row("o2", "João Lima"), status: "enviado" }, { ...row("o3", "Ana Reis"), status: "falhou", ultimo_erro: "x" }, { ...row("o4", "Rui Prado"), tipo: "reserva_criada", status: "pendente" }])
     open()
     const lista = await screen.findByRole("list", { name: "Mensagens" })
     expect(within(lista).getByRole("button", { name: /Abrir reserva de Maria Souza/ })).toHaveTextContent("Na fila")
-    // F12: o cancelamento entra na fila mas não sai pelo WhatsApp (não implementado): não é "Na fila"
+    // F12: a criação da reserva entra na fila mas não sai pelo WhatsApp: não é "Na fila"
     expect(within(lista).getByRole("button", { name: /Abrir reserva de Rui Prado/ })).toHaveTextContent("Não sai pelo WhatsApp")
     expect(within(lista).getByRole("button", { name: /Abrir reserva de João Lima/ })).toHaveTextContent("Enviada")
     fireEvent.click(screen.getByRole("button", { name: "Na fila (1)" }))
@@ -179,6 +181,8 @@ describe("abas da Central", () => {
   })
 
   it("?aba=notificacoes abre a aba Notificações com o conteúdo vindo de Mais, sem duplicar o que está em Mensagens", async () => {
+    m.fetchExtraNotices.mockResolvedValue({ cancelamento: false, conclusao: true })
+    m.saveExtraNotices.mockResolvedValue(undefined)
     open("/mensagens?aba=notificacoes")
     expect(await screen.findByRole("heading", { name: "Mensagens ao cliente" })).toBeInTheDocument()
     expect(screen.getByRole("tab", { name: "Notificações" })).toHaveAttribute("aria-selected", "true")
@@ -186,12 +190,16 @@ describe("abas da Central", () => {
     // chaves reais só onde existe configuração (reminder_config): confirmação e lembrete, ligadas por padrão
     expect(await screen.findByRole("switch", { name: "Enviar confirmação da reserva automaticamente" })).toHaveAttribute("aria-checked", "true")
     expect(screen.getByRole("switch", { name: "Enviar lembrete automático automaticamente" })).toHaveAttribute("aria-checked", "true")
-    // nenhum controle falso: o que ainda não sai pelo WhatsApp aparece desligado e bloqueado, com o motivo
-    for (const nome of ["Cancelamento", "Reagendamento", "Atendimento concluído"]) {
-      const chave = screen.getByRole("switch", { name: `${nome}: ainda não sai pelo WhatsApp` })
-      expect(chave).toHaveAttribute("aria-checked", "false")
-      expect(chave).toBeDisabled()
-    }
+    // 0066: cancelamento e conclusão são chaves reais da barbearia; o reagendamento sai sempre (chave ligada e bloqueada)
+    const cancelamento = await screen.findByRole("switch", { name: "Enviar cancelamento automaticamente" })
+    await waitFor(() => expect(cancelamento).toBeEnabled())
+    expect(cancelamento).toHaveAttribute("aria-checked", "false")
+    expect(screen.getByRole("switch", { name: "Enviar atendimento concluído automaticamente" })).toHaveAttribute("aria-checked", "true")
+    const reagendamento = screen.getByRole("switch", { name: "Reagendamento: sempre enviado" })
+    expect(reagendamento).toHaveAttribute("aria-checked", "true")
+    expect(reagendamento).toBeDisabled()
+    fireEvent.click(cancelamento)
+    await waitFor(() => expect(m.saveExtraNotices).toHaveBeenCalledWith("loja-1", { cancelamento: true, conclusao: true }))
     expect(screen.getByText("Indisponível")).toBeInTheDocument() // e-mail sem integração
     // sem "Avisos para você" e sem "Receber novidades"
     expect(screen.queryByText("Cartão de novidades")).not.toBeInTheDocument()

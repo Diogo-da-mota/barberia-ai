@@ -1,12 +1,13 @@
 export type OutboxStatus = "pendente" | "enviando" | "enviado" | "falhou" | "bloqueado" | "cancelado"
 
 /**
- * F12: a fila só ENVIA pelo WhatsApp confirmação, lembretes, retorno e o link de reagendar (claim_whatsapp_outbox, 0045;
- * o resumo do servidor usa a mesma regra, 0063). Cancelamento, criação, reagendamento e conclusão ficam só registrados
- * (funcionalidade não implementada): pendente desses tipos vira "registro", nunca "Na fila".
+ * F12: a fila só ENVIA pelo WhatsApp confirmação, lembretes, retorno, reagendamento e, desde a 0066, cancelamento e
+ * conclusão (claim_whatsapp_outbox; o resumo do servidor, outbox_summary, usa a mesma regra). Com o aviso desligado na
+ * barbearia, a própria fila cancela esses dois ('aviso_desligado'). A criação fica só registrada: "registro".
  */
 export function sendStatus(m: { tipo: string; status: string; max_tentativas: number; canal: string }): string {
   const sai = m.tipo === "reserva_confirmada" || /^lembrete_/.test(m.tipo) || /^reativacao_/.test(m.tipo) || (m.tipo === "reserva_reagendada" && m.max_tentativas === 1)
+    || m.tipo === "reserva_cancelada" || m.tipo === "atendimento_concluido"
   return m.status === "pendente" && m.canal === "whatsapp" && !sai ? "registro" : m.status
 }
 
@@ -50,6 +51,7 @@ const OUTBOX_REASONS: Record<string, string> = {
   reserva_reagendada: "A reserva foi reagendada antes do envio deste aviso.",
   envio_incerto: "O envio da confirmação não pôde ser verificado. Confira a conversa no WhatsApp.",
   vinculo_removido: "O vínculo com o calendário foi removido.",
+  aviso_desligado: "O aviso estava desligado na barbearia quando aconteceu. Nada foi enviado.",
 }
 export const outboxReasonLabel = (reason: string | null): string => (reason ? OUTBOX_REASONS[reason] ?? reason : "")
 

@@ -12,7 +12,7 @@ Status possíveis: pendente · em execução · concluída · bloqueada.
 | 1 | Infraestrutura e segurança | Vercel e Supabase sem erros; segredos sem uso identificados | logs e rotinas sem falha; webhook v6 com evento real; lista de remoção pronta | autorização para remover | concluída (remoção aguarda autorização) |
 | 2 | Restabelecer a Lara | chave válida e respostas com dados reais | 8 cenários respondidos com dados e permissões corretas | chave nova (proprietário) | bloqueada (chave) |
 | 3 | SMTP e autenticação | e-mails confiáveis | cadastro, confirmação, recuperação e link expirado validados com SMTP próprio | domínio + contratar provedor + DNS | bloqueada (domínio e conta) |
-| 4 | Finalizar WhatsApp | avisos de cancelamento, reagendamento e conclusão | sem duplicar, sem enviar antigo, desligado por padrão, testes | aprovação de textos e ativação | pendente |
+| 4 | Finalizar WhatsApp | avisos de cancelamento, reagendamento e conclusão | sem duplicar, sem enviar antigo, desligado por padrão, testes | aplicar 0066 + publicar + aprovar textos | código pronto (aguarda autorização) |
 | 5 | Cobrança e assinaturas | assinatura paga pelo provedor, validada no servidor | checkout sandbox, webhook autenticado, estados corretos | escolha do provedor, sandbox, preços | pendente |
 | 6 | Landing Ordem | revisar a landing existente | sem promessa falsa, responsiva, SEO, links | autorização para publicar | pendente |
 | 7 | Onboarding | proprietário começa sozinho | jornada de 12 passos sem obstáculo comprovado | — | pendente |
@@ -190,3 +190,70 @@ e-mail dele):
 **Commit:** `feat(auth)`. **Produção:** nada alterado (a mensagem nova sai na próxima publicação do front).
 **Ações do proprietário:** escolher o domínio, criar a conta na Resend, colar a chave no painel do Supabase e
 autorizar a criação dos registros DNS.
+
+---
+
+## Etapa 4 — Finalizar WhatsApp
+
+**Status:** código pronto e testado localmente; **aguarda autorização** para aplicar a 0066 e publicar o front. Nada
+foi enviado e nada mudou em produção.
+
+**O que já funcionava (investigado):**
+- Fila chamada pelo n8n cerca de 28 mil vezes desde 03/11 (`pg_stat_statements`), perto de 1 por minuto.
+- Enviados: confirmação (texto editável), lembretes (editável, com SIM/NÃO), retorno do cliente (editável, começa
+  desligado) e **reagendamento** (todo reagendamento é gravado com `max_tentativas = 1`, que a fila envia, com texto
+  próprio).
+- Resposta SIM/NÃO: 0026–0028 (presença, NÃO pergunta se quer reagendar, link de reagendar).
+- Garantias: `dedup_key` único por evento; consentimento do cliente na reserva; limite de 8 avisos por telefone em
+  24 h (0021); teto de tentativas e recuo (0044); revezamento entre barbearias (0045); instância Evolution de cada
+  barbearia; sem WhatsApp conectado o evento fica `bloqueado / canal_nao_configurado`; `outbox_events` no Realtime
+  (as telas se atualizam).
+- Fila em produção: **vazia** (nenhuma mensagem antiga ou de teste aguardando).
+
+**O que faltava:**
+- Cancelamento e conclusão: entravam na fila e tinham texto padrão, mas a fila não os enviava (ficavam "registro").
+- A tela dizia "Reagendamento: ainda não sai pelo WhatsApp", o que estava **errado**.
+
+**Alterações (mínimas):**
+- `0066_avisos_cancelamento_conclusao.sql`:
+  - `barbershops.aviso_cancelamento_desde` / `aviso_conclusao_desde` (null = desligado, **padrão**);
+  - `save_extra_notices` (só gestão; ligar de novo mantém a data; desligar e religar começa um corte novo);
+  - `claim_whatsapp_outbox` = a da 0045 + limpeza que cancela com `aviso_desligado` o que não pode sair (aviso
+    desligado ou evento anterior à ativação; **nunca dispara aviso antigo**) + os dois tipos na regra;
+  - `outbox_summary` com a mesma regra.
+- Cópias: `aplicar/0066.sql` e `aplicar/reverter-0066.sql`, testadas em PGlite (reverter remove tudo e reaplicar
+  funciona).
+- Front:
+  - Mensagens › Notificações: chaves reais de Cancelamento e Atendimento concluído; Reagendamento como "Sai sempre"
+    (chave ligada e bloqueada); sem a 0066 no banco, os dois aparecem como "Ainda não sai pelo WhatsApp".
+  - `sendStatus` e o motivo "O aviso estava desligado na barbearia quando aconteceu".
+- O `outbox-worker` **não muda**: os textos já existiam em `buildMessage`.
+
+**Textos que sairão (aprovar):**
+- Cancelamento: "Olá, {nome}! Sua reserva em {barbearia} foi cancelada. {serviço} com {profissional}, {dia} às
+  {hora}. Endereço: …"
+- Conclusão: "Olá, {nome}! Obrigado pela visita a {barbearia}! Até a próxima."
+
+**Testes:**
+- `avisos-whatsapp.test.ts` (novo, 5 casos):
+  - desligado por padrão e cancelado na fila;
+  - só a gestão da própria barbearia liga;
+  - só sai o que aconteceu depois da ativação, uma vez, para a reserva certa e pela instância da barbearia;
+  - ligar de novo mantém a data e desligar volta a cancelar;
+  - sem consentimento não sai; outra barbearia não é afetada.
+- Atualizados: `fila-registro` (regra igual nas duas funções), `domain` e `Messages` (chaves reais e gravação),
+  `migracoes` (52 migrations e sem deriva).
+- Total: 17 arquivos de mensagens, fila, ajustes e migrations, 238/238; tsc e ESLint limpos.
+
+**Ordem de publicação:**
+1. `aplicar/0066.sql`;
+2. front;
+3. ligar os avisos numa barbearia de teste com WhatsApp conectado;
+4. cancelar e concluir uma reserva de um destinatário de teste autorizado;
+5. conferir em Mensagens.
+
+**Ações do proprietário:**
+- autorizar a 0066 e a publicação do front;
+- aprovar os dois textos;
+- indicar o número de teste autorizado;
+- responder SIM/NÃO a um lembrete real (pendência anterior).

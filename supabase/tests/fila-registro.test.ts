@@ -11,7 +11,8 @@ const AMBIENTE = readFileSync("supabase/tests/assinatura-sem-cobranca.test.ts", 
 const db = new PGlite({ extensions: { btree_gist } })
 const DONO = "00000000-0000-4000-8000-0000000000a1"
 let loja = ""
-const REGRA = "(e.tipo = 'reserva_confirmada' or e.tipo like 'lembrete\\_%' or e.tipo like 'reativacao\\_%'\n        or (e.tipo = 'reserva_reagendada' and e.max_tentativas = 1))"
+// 0066: cancelamento e conclusão entram (a fila cancela antes os que não podem sair: aviso desligado ou anterior à ativação)
+const REGRA = "(e.tipo = 'reserva_confirmada' or e.tipo like 'lembrete\\_%' or e.tipo like 'reativacao\\_%'\n        or (e.tipo = 'reserva_reagendada' and e.max_tentativas = 1) or e.tipo in ('reserva_cancelada', 'atendimento_concluido'))"
 
 beforeAll(async () => {
   await db.exec(AMBIENTE)
@@ -31,11 +32,11 @@ describe("outbox_summary (0063)", () => {
     await db.exec("set role authenticated")
     const rows = Object.fromEntries((await db.query<{ status: string; total: number }>("select * from outbox_summary($1)", [loja])).rows.map((r) => [r.status, Number(r.total)]))
     await db.exec("reset role")
-    expect(rows).toEqual({ pendente: 3, registro: 4, enviado: 1, cancelado: 1 })
+    expect(rows).toEqual({ pendente: 5, registro: 2, enviado: 1, cancelado: 1 })
   })
 
-  it("a regra é a mesma do envio (claim_whatsapp_outbox da 0045): mudou lá, muda aqui", () => {
-    expect(readFileSync("supabase/migrations/0045_reserva_manual_cota_fila_justa.sql", "utf8")).toContain(REGRA)
-    expect(readFileSync(readdirSync("supabase/migrations").map((f) => `supabase/migrations/${f}`).find((f) => f.includes("/0063"))!, "utf8")).toContain(REGRA)
+  it("a regra é a mesma do envio (claim_whatsapp_outbox e outbox_summary na 0066): mudou lá, muda aqui", () => {
+    const sql = readFileSync(readdirSync("supabase/migrations").map((f) => `supabase/migrations/${f}`).find((f) => f.includes("/0066"))!, "utf8")
+    expect(sql.split(REGRA).length - 1).toBe(2)
   })
 })

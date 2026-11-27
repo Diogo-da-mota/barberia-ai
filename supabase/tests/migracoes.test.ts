@@ -31,9 +31,9 @@ afterAll(async () => {
 })
 
 describe("migrations em sequência", () => {
-  it("as 51 migrations existem, numeradas sem lacunas, e aplicam sem erro", async () => {
+  it("as 52 migrations existem, numeradas sem lacunas, e aplicam sem erro", async () => {
     const files = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort()
-    expect(files.map((f) => f.slice(0, 4))).toEqual(["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010", "0011", "0012", "0013", "0014", "0015", "0016", "0017", "0018", "0019", "0020", "0021", "0022", "0023", "0024", "0025", "0026", "0027", "0028", "0029", "0030", "0031", "0032", "0033", "0034", "0035", "0036", "0037", "0038", "0039", "0040", "0041", "0042", "0043", "0044", "0045", "0046", "0047", "0048", "0049", "0050", "0051", "0052", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0062", "0063", "0064", "0065"])
+    expect(files.map((f) => f.slice(0, 4))).toEqual(["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010", "0011", "0012", "0013", "0014", "0015", "0016", "0017", "0018", "0019", "0020", "0021", "0022", "0023", "0024", "0025", "0026", "0027", "0028", "0029", "0030", "0031", "0032", "0033", "0034", "0035", "0036", "0037", "0038", "0039", "0040", "0041", "0042", "0043", "0044", "0045", "0046", "0047", "0048", "0049", "0050", "0051", "0052", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0062", "0063", "0064", "0065", "0066"])
   })
 
   it("supabase/aplicar/0005-0009.sql contém exatamente as migrations 0005 a 0009 (sem deriva)", () => {
@@ -99,6 +99,16 @@ describe("migrations em sequência", () => {
     expect(diff).toContain(fn.replace("create function", "create or replace function"))
     expect(diff).toContain("repassado_centavos")
     expect(diff).toMatch(/^[\s\S]*\nbegin;[\s\S]*commit;\s*$/)
+  })
+
+  it("supabase/aplicar/0066.sql contém exatamente a migration 0066 (sem deriva), em uma transação; a reversão volta à 0045/0063", () => {
+    const aplicar = readFileSync("supabase/aplicar/0066.sql", "utf8")
+    expect(aplicar).toContain(readFileSync("supabase/migrations/0066_avisos_cancelamento_conclusao.sql", "utf8").trim())
+    expect(aplicar).toMatch(/^[\s\S]*\nbegin;[\s\S]*commit;\s*$/)
+    const reverter = readFileSync("supabase/aplicar/reverter-0066.sql", "utf8")
+    expect(reverter).not.toContain("aviso_desligado")
+    expect(reverter).toContain("drop function if exists public.save_extra_notices")
+    expect(reverter).toMatch(/^[\s\S]*\nbegin;[\s\S]*commit;\s*$/)
   })
 
   it("supabase/aplicar/0065.sql contém exatamente a migration 0065 (sem deriva), em uma transação", () => {
