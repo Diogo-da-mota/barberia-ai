@@ -1,11 +1,12 @@
 import { useCallback, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { CalendarCheck, LogOut, Menu, Scissors, Trash2, UserRound } from "lucide-react"
+import { CalendarCheck, LogOut, Menu, Trash2, UserRound } from "lucide-react"
 import { DeleteAccountDialog } from "@/features/auth/components/DeleteAccountDialog"
 import { useDeleteAccountReturn } from "@/features/auth/hooks/useDeleteAccountReturn"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { publicMediaUrl } from "@/features/site/api"
 import { shopBookingsPath, shopPath, shopSectionPath, type ShopSection } from "@/lib/shopPaths"
+import { ShopLogoMark } from "@/ui/brand"
 import { Button } from "@/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover"
 import { toast } from "@/ui/sonner"
@@ -24,7 +25,8 @@ const NAV = [
 export function ClientHeader({ slug, shop, onLogin }: { slug: string; shop?: { nome: string; logo_path?: string | null } | null; onLogin?: () => void }) {
   const { session, loading, logout } = useAuth()
   const navigate = useNavigate()
-  const logo = publicMediaUrl(shop?.logo_path)
+  // shop undefined = ainda carregando: logo e nome ficam vazios (nunca a marca padrão antes da dela)
+  const logo = shop === undefined ? undefined : publicMediaUrl(shop?.logo_path)
   const href = (section: ShopSection | null) => (section ? shopSectionPath(slug, section) : shopPath(slug))
   const name = typeof session?.user.user_metadata?.full_name === "string" ? session.user.user_metadata.full_name : ""
 
@@ -47,10 +49,8 @@ export function ClientHeader({ slug, shop, onLogin }: { slug: string; shop?: { n
     <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 w-[min(100%-2rem,1440px)] items-center gap-4 lg:gap-8">
         <Link to={shopPath(slug)} aria-label={`${shop?.nome ?? "Barbearia"}, ir para o início`} className="flex min-h-11 min-w-0 items-center gap-3 rounded-md">
-          {logo ? <img src={logo} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" /> : (
-            <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Scissors className="h-5 w-5" /></span>
-          )}
-          <span className="truncate font-display text-xl font-bold tracking-wide">{shop?.nome ?? "Barbearia"}</span>
+          <ShopLogoMark url={logo} className="h-10 w-10" />
+          <span className="truncate font-display text-xl font-bold tracking-wide">{shop === undefined ? "" : (shop?.nome ?? "Barbearia")}</span>
         </Link>
 
         <nav aria-label="Seções da barbearia" className="hidden items-center gap-1 lg:flex">

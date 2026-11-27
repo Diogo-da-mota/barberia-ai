@@ -24,10 +24,10 @@ import { ServiceDetailDialog } from "../components/ServiceDetailDialog"
 import { BookingDialog, ProfessionalChoice } from "../components/BookingDialog"
 import { servicePhotos } from "@/features/catalog/domain"
 import { createBooking, fetchMyBookings, getPublicShop } from "../api"
-import { refreshOperational } from "@/lib/sync"
 import { SlotPicker } from "../components/SlotPicker"
 import { bookingErrorMessage, formatDateTime, isMissingSchema, validateContact, type Slot } from "../domain"
 import { isShopSection, shopAuthPath, shopBookingsPath, shopPath } from "@/lib/shopPaths"
+import { refreshOperational } from "@/lib/sync"
 
 const DRAFT_KEY = "barberia:booking-draft"
 const DRAFT_TTL_MS = 30 * 60 * 1000
@@ -218,7 +218,8 @@ export function PublicShop() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground" style={showSite ? paletteStyle(templateId) : undefined}>
-      <PublicHeader onLogin={() => openAuth("entrar")} shopName={data?.nome} slug={slug} logoUrl={view?.logoUrl} />
+      {/* Marca da barbearia enquanto ela carrega ou existe; não encontrada (ou erro): cabeçalho neutro com a marca Ordem */}
+      <PublicHeader onLogin={() => openAuth("entrar")} shopName={data?.nome} slug={shop.isPending || data ? slug : undefined} logoUrl={view?.logoUrl} />
       {showSite && data && view ? (
         <main>
           {/* O modelo escolhido pela barbearia só APRESENTA os dados; a reserva abaixo é a mesma para os cinco modelos. */}
@@ -350,8 +351,9 @@ export function PublicShop() {
       </main>
       )}
 
+      {/* Só abre depois de saber a barbearia e a foto do login (nunca mostra a marca/foto padrão e troca pela dela); se a barbearia falhar, abre na versão neutra */}
       <AuthDialog
-        open={Boolean(authView) && !loading && !session}
+        open={Boolean(authView) && !loading && !session && !shop.isPending && !(data && loginPhoto.isPending)}
         view={authView}
         next={afterLogin}
         notice={CALLBACK_NOTICES[new URLSearchParams(location.search).get("erro") as CallbackError] ?? null}

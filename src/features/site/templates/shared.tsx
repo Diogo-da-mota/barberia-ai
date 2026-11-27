@@ -3,6 +3,7 @@ import { MapPin, Phone, Scissors } from "lucide-react"
 import { formatDuration, formatPrice } from "@/features/catalog/domain"
 import { formatPhone, phoneDigits } from "@/lib/br"
 import { cn } from "@/lib/utils"
+import { ShopLogoMark } from "@/ui/brand"
 import type { SiteView, SiteViewService } from "./types"
 
 /** Âncoras de seção usadas por todos os modelos (a página rola até elas; na prévia ficam inertes). */
@@ -14,15 +15,9 @@ export const telHref = (telefone: string | null) => {
 }
 export const prettyPhone = (telefone: string | null) => (telefone ? formatPhone(telefone) : "")
 
-/** Logo da barbearia; sem logo, a inicial do nome na cor de destaque. */
-export function ShopMark({ view, className, textClassName }: { view: SiteView; className?: string; textClassName?: string }) {
-  return view.logoUrl ? (
-    <img src={view.logoUrl} alt={`Logo de ${view.nome}`} className={cn("object-cover", className)} />
-  ) : (
-    <span data-testid="site-logo-fallback" aria-hidden="true" className={cn("flex items-center justify-center bg-primary font-display font-bold text-primary-foreground", className, textClassName)}>
-      {view.nome.trim().charAt(0).toUpperCase()}
-    </span>
-  )
+/** Logo da barbearia; sem logo (ou arquivo com erro), o símbolo da plataforma. */
+export function ShopMark({ view, className }: { view: SiteView; className?: string }) {
+  return <ShopLogoMark url={view.logoUrl} alt={`Logo de ${view.nome}`} className={className} />
 }
 
 export function CoverImage({ view, className }: { view: SiteView; className?: string }) {

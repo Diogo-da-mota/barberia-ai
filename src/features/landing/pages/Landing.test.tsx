@@ -1,6 +1,6 @@
 /// <reference types="@testing-library/jest-dom/vitest" />
 
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ThemeProvider } from "@/lib/theme"
@@ -45,10 +45,28 @@ describe("Landing", () => {
     renderLanding()
 
     await screen.findByRole("heading", { level: 1 })
-    for (const name of ["Recursos para a rotina da barbearia", "Como funciona o agendamento", "A agenda do dia por profissional"]) {
+    expect(screen.getByRole("heading", { level: 3, name: "A agenda do dia por profissional" })).toBeInTheDocument()
+    for (const name of [
+      "O painel da barbearia, tela por tela",
+      "Agenda no caderno custa cadeira vazia",
+      "Como funciona o agendamento",
+      "A rotina da barbearia no automático",
+      "Perguntas sobre a plataforma",
+    ]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument()
     }
     expect(screen.getByRole("contentinfo")).toBeInTheDocument()
+  })
+
+  it("troca o conteúdo da vitrine pela aba escolhida", async () => {
+    renderLanding()
+    await screen.findByRole("heading", { level: 1 })
+
+    const tab = screen.getByRole("tab", { name: "Financeiro" })
+    fireEvent.click(tab)
+    expect(tab).toHaveAttribute("aria-selected", "true")
+    expect(screen.getByRole("heading", { level: 3, name: "Pagamentos, comissões e contas a pagar" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { level: 3, name: "A agenda do dia por profissional" })).not.toBeInTheDocument()
   })
 
   it("oferece Entrar e Criar conta para visitantes", async () => {
@@ -85,16 +103,15 @@ describe("Landing", () => {
     }
   })
 
-  it("as demonstrações não têm controles sem função", async () => {
+  it("mostra telas reais do sistema como imagens descritas", async () => {
     const { container } = renderLanding()
     await screen.findByRole("heading", { level: 1 })
 
-    const demos = container.querySelectorAll("[data-demo]")
-    expect(demos.length).toBeGreaterThan(0)
-    for (const demo of demos) {
-      expect(demo.querySelector("a, button, input, select, textarea")).toBeNull()
-      expect(demo).toHaveAttribute("role", "img")
-      expect(demo.getAttribute("aria-label")).toBeTruthy()
+    const prints = [...container.querySelectorAll<HTMLImageElement>("img[data-print]")]
+    expect(prints.length).toBeGreaterThanOrEqual(8)
+    for (const print of prints) {
+      expect(print.getAttribute("src")).toMatch(/^\/images\/landing\/sistema\/[a-z-]+\.jpg$/)
+      expect(print.alt.length).toBeGreaterThan(20)
     }
   })
 

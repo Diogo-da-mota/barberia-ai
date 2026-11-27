@@ -4,7 +4,7 @@ import { ExternalLink, MapPin, Store } from "lucide-react"
 import { Button } from "@/ui/button"
 import { EmptyState, Panel, StatusBadge } from "@/ui/finance"
 import { Skeleton } from "@/ui/skeleton"
-import { ShopLogo } from "@/features/site/components/ShopLogo"
+import { ShopLogoMark } from "@/ui/brand"
 import type { MyBarbershopsResult } from "../api"
 import { PAPEL_LABEL, type MyBarbershop } from "../domain"
 import { shopPath } from "@/lib/shopPaths"
@@ -12,7 +12,7 @@ import { shopPath } from "@/lib/shopPaths"
 type BarbershopListProps = {
   /** Cartão estreito (ao lado dos indicadores). */
   compact?: boolean
-  /** Logo da barbearia (vem de Meu site); sem ela, o ícone de loja. */
+  /** Logo da barbearia (vem de Meu site): undefined = carregando, null = sem logo (marca Ordem). */
   logoUrl?: string | null
   result: MyBarbershopsResult | undefined
   isError: boolean
@@ -20,7 +20,7 @@ type BarbershopListProps = {
   onRetry: () => void
 }
 
-export function BarbershopList({ result, isError, isRetrying, onRetry, compact = false, logoUrl = null }: BarbershopListProps) {
+export function BarbershopList({ result, isError, isRetrying, onRetry, compact = false, logoUrl }: BarbershopListProps) {
   const titleId = useId()
   // cartão compacto de uma barbearia só: o botão da página pública fica na linha do título
   const single = compact && result?.status === "ok" && result.barbershops.length === 1 ? result.barbershops[0] : null
@@ -30,7 +30,7 @@ export function BarbershopList({ result, isError, isRetrying, onRetry, compact =
       <Panel className={compact ? "flex h-full flex-col gap-2 p-3.5 shadow-sm" : "flex h-full flex-col gap-3 p-4 shadow-sm sm:p-6"}>
         <div className="flex items-center justify-between gap-2">
           <h2 id={titleId} className={compact ? "flex min-w-0 items-center gap-2.5 font-display text-lg font-semibold tracking-wide" : "flex items-center gap-3 font-display text-xl font-semibold tracking-wide sm:text-2xl md:min-h-9"}>
-            {compact ? <ShopLogo url={logoUrl} className="h-8 w-8" /> : <Store className="h-6 w-6 text-primary" aria-hidden="true" />}
+            {compact ? <ShopLogoMark url={logoUrl} className="h-8 w-8" /> : <Store className="h-6 w-6 text-primary" aria-hidden="true" />}
             <span className="truncate">{result?.status === "ok" && result.barbershops.length === 1 ? "Sua barbearia" : "Suas barbearias"}</span>
           </h2>
           {single && single.status === "ativo" && (

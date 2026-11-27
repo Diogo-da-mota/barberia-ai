@@ -22,7 +22,7 @@ const row = (over: Partial<BookingRow> = {}): BookingRow => ({
 const view = (over: Partial<HomeViewProps> = {}) => ({
   name: "Diogo", isError: false, isRetrying: false, onRetry: () => {}, customerOnly: false, isManager: true, siteSlug: "loja", tz: "America/Sao_Paulo",
   result: { status: "ok", barbershops: [{ id: "s1", nome: "Loja", slug: "loja", endereco: "Rua do Pombo", status: "ativo", papel: "proprietario" }] },
-  rows: [row()], allBookings: [row()], stats: { today: 2, week: 8, attendance: 90 }, occupancy: 68, received: 52000, ...over,
+  rows: [row()], allBookings: [row()], stats: { today: 2, week: 8, attendance: 90 }, occupancy: 68, received: 52000, logoUrl: null, ...over,
 } as HomeViewProps)
 const open = (props: HomeViewProps) => render(<MemoryRouter><HomeView {...props} /></MemoryRouter>)
 
@@ -148,11 +148,15 @@ describe("Sua barbearia: logo à esquerda do título e botão à direita", () =>
     expect(titulo.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it("sem logo cadastrada mostra o ícone padrão de loja (sem imagem quebrada)", () => {
-    open(view({ logoUrl: null }))
+  it("sem logo cadastrada mostra o símbolo Ordem; carregando, a caixa vazia (nunca o símbolo antes da logo dela)", () => {
+    const { unmount } = open(view({ logoUrl: null }))
     const titulo = screen.getByRole("heading", { name: "Sua barbearia" })
-    expect(titulo.querySelector("img")).toBeNull()
-    expect(titulo.querySelector("svg")).not.toBeNull()
+    expect(titulo.querySelector("[data-logo='padrao'] img")).toHaveAttribute("src", "/images/marca/ordem-simbolo.png")
+    unmount()
+    open(view({ logoUrl: undefined }))
+    const carregando = screen.getByRole("heading", { name: "Sua barbearia" })
+    expect(carregando.querySelector("[data-logo='carregando']")).not.toBeNull()
+    expect(carregando.querySelector("img")).toBeNull()
   })
 
   it("barbearia inativa não mostra o botão da página pública", () => {

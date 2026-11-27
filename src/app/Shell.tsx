@@ -16,7 +16,6 @@ import {
   Moon,
   Palette,
   MoreHorizontal,
-  Scissors,
   Settings,
   Sun,
   Users,
@@ -25,8 +24,7 @@ import { useAuth } from "@/features/auth/hooks/useAuth"
 import { selectBarbershop, useActiveBarbershop } from "@/features/catalog/hooks/useActiveBarbershop"
 import { OptionSelect } from "@/ui/option-select"
 import { fetchPlanUsage } from "@/features/plans/api"
-import { useRealtimeSync } from "@/lib/sync"
-import { ShopLogo } from "@/features/site/components/ShopLogo"
+import { BRAND_NAME, BrandSymbol, BrandWordmark, ShopLogoMark } from "@/ui/brand"
 import { useShopLogo } from "@/features/site/hooks/useShopLogo"
 import { usePanelPhoto } from "@/features/site/hooks/usePanelPhoto"
 import { HeroPhoto, SidebarPhoto } from "./PanelPhotos"
@@ -38,6 +36,7 @@ import { toast } from "@/ui/sonner"
 import { shopPath } from "@/lib/shopPaths"
 import { clientAccessPath } from "@/features/auth/lastShop"
 import { LaraLauncher } from "@/features/settings/components/LaraLauncher"
+import { useRealtimeSync } from "@/lib/sync"
 
 const DESTINATIONS = [
   { href: "/dashboard", label: "Início", shortLabel: "Início", icon: Home },
@@ -74,15 +73,12 @@ function Brand({ collapsible = false }: { collapsible?: boolean }) {
   return (
     <Link
       to="/dashboard"
-      aria-label="Barberia AI, ir para o início"
+      aria-label={`${BRAND_NAME}, ir para o início`}
       className="flex min-h-11 items-center gap-2 rounded-md md:min-h-10"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-        <Scissors className="h-5 w-5" aria-hidden="true" />
-      </span>
-      <span className={cn("font-display text-xl font-bold tracking-wide", collapsible && "md:hidden lg:inline")}>
-        Barberia AI
-      </span>
+      {/* barra recolhida (tablet): só o símbolo; aberta: a palavra ORDEM */}
+      {collapsible && <BrandSymbol className="hidden size-10 rounded-xl md:flex lg:hidden" />}
+      <BrandWordmark className={cn("h-7", collapsible && "md:hidden lg:block")} />
     </Link>
   )
 }
@@ -225,7 +221,7 @@ export function Shell({ children, hero }: ShellProps) {
             />
           ) : shop && (
             <p className="hidden h-11 min-w-0 items-center gap-2.5 rounded-xl border border-border bg-card/80 px-3.5 font-display text-base font-semibold tracking-wide backdrop-blur-md md:flex">
-              <ShopLogo url={logo} className="h-7 w-7" />
+              <ShopLogoMark url={logo} className="h-7 w-7" />
               <span className="truncate">{shop.nome}</span>
             </p>
           )}

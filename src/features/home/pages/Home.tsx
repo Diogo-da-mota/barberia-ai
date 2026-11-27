@@ -52,7 +52,8 @@ export function Home() {
   const customerOnly = result?.status === "ok" && isCustomerOnly(result.barbershops)
   const name = firstName(session?.user.user_metadata)
 
-  const logoUrl = useShopLogo(manager?.id)
+  const shopLogo = useShopLogo(manager?.id)
+  const logoUrl = barbershops.isPending ? undefined : shopLogo
   const siteSlug = manager?.status === "ativo" ? manager.slug : null
 
   return (

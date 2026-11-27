@@ -1,4 +1,4 @@
-import { Scissors } from "lucide-react"
+import { BrandWordmark, ShopLogoMark } from "@/ui/brand"
 import { Dialog, DialogContent } from "@/ui/dialog"
 import type { AuthView } from "../domain"
 import { LoginForm, RecoverForm, SignUpForm } from "./AuthForms"
@@ -12,7 +12,7 @@ type AuthDialogProps = {
   onClose: () => void
   /** Porta do cliente final (página da barbearia, /acesso). Sem isto é a porta do sistema: dono e equipe → painel. */
   client?: boolean
-  /** Nome e logo da barbearia na porta do cliente. */
+  /** Nome e logo da barbearia na porta do cliente (logo: undefined = carregando, null = sem logo → marca Ordem). Sem nome = porta neutra → marca Ordem. */
   shopName?: string
   shopLogo?: string | null
   /** Foto da porta do cliente, trocada em Meu site › Fotos (null/omitida = padrão). Ignorada na porta do sistema. */
@@ -48,9 +48,9 @@ export function AuthPhoto({ client, shopName, shopLogo, src }: { client: boolean
   return (
     <div data-photo={src ?? HERO} className="animate-slide-left absolute inset-3 overflow-hidden rounded-2xl bg-gradient-to-br from-primary/40 via-surface-alt to-background bg-cover bg-center" style={{ backgroundImage: `linear-gradient(to top, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.1) 55%), url("${src ?? HERO}")` }}>
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-8 text-white">
-        {client && shopLogo
-          ? <img src={shopLogo} alt="" className="size-12 rounded-xl object-cover" />
-          : <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Scissors className="size-5" /></span>}
+        {client && shopName !== undefined
+          ? <ShopLogoMark url={shopLogo} className="size-12 rounded-xl" />
+          : <BrandWordmark onDark className="h-10" />}
         <p className="font-display text-3xl leading-tight font-bold tracking-wide">{client ? (shopName ?? "Seu horário, do seu jeito.") : "Sua barbearia, organizada."}</p>
         <p className="text-sm text-white/80">{client ? "Agende, reagende e acompanhe suas reservas em poucos toques." : "Agenda, equipe, clientes e financeiro em um só lugar."}</p>
       </div>

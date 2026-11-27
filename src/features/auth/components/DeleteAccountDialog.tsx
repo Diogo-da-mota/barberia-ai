@@ -124,7 +124,7 @@ export function DeleteAccountDialog({ open, onClose, onDeleted }: { open: boolea
           <AlertDialogTitle>{step === "pedido" ? "Pedido de exclusão registrado" : "Excluir sua conta?"}</AlertDialogTitle>
           <AlertDialogDescription>
             {step === "pedido"
-              ? `Recebemos seu pedido em ${requestedAt}. A equipe do Barberia vai analisar e responder pelo e-mail da conta. Até lá, sua conta continua ativa.`
+              ? `Recebemos seu pedido em ${requestedAt}. A equipe da Ordem vai analisar e responder pelo e-mail da conta. Até lá, sua conta continua ativa.`
               : "Seu login e seus dados de acesso serão apagados. As reservas antigas ficam na barbearia sem seu nome, WhatsApp e e-mail. Não dá para desfazer."}
           </AlertDialogDescription>
         </AlertDialogHeader>

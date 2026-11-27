@@ -100,6 +100,7 @@ describe("Shell", () => {
     expect(await screen.findAllByText("Barbearia")).not.toHaveLength(0)
     expect(screen.queryByRole("combobox", { name: "Barbearia ativa" })).not.toBeInTheDocument()
   })
+
   // F10: a gestão sabe da restrição antes de tentar reservar ou ativar alguém (regra do servidor: permite_novos)
   it("avisa a gestão quando a assinatura não permite novas reservas, com link para o plano", async () => {
     mocks.fetchPlanUsage.mockResolvedValue({ plano: "inicial", status: "suspensa", permite_novos: false })

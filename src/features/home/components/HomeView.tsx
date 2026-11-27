@@ -24,8 +24,8 @@ export type HomeViewProps = {
   stats: { today: number; week: number; attendance: number | null } | null
   occupancy: number | null
   received: number | null | undefined
-  /** Logo da barbearia (de Meu site) para o cartão "Sua barbearia". */
-  logoUrl?: string | null
+  /** Logo da barbearia (de Meu site) para o cartão "Sua barbearia": undefined = carregando, null = sem logo (marca Ordem). */
+  logoUrl: string | null | undefined
 }
 
 /** Tela inicial (visual): só recebe dados prontos. Os dados reais e as permissões são resolvidos em `Home`. */

@@ -30,6 +30,7 @@ Nunca usar hexadecimais soltos nos componentes.
 
   --font-body: var(--font-body);
   --font-display: var(--font-display);
+  --font-bodoni: "Bodoni Moda", Didot, Georgia, serif;
 }
 
 /* Light (padrão do token) */
@@ -226,3 +227,88 @@ html.dark[data-accent="violeta"] { --link: #C4B5FD; }
     transform: translateY(8px) scale(0.97);
   }
 }
+
+/*
+ * Landing (/): mundo próprio, tirado da foto do topo (nogueira, couro, osso e latão).
+ * Redefine só superfície e texto dentro de .landing; o destaque (primary) continua o do usuário.
+ */
+.landing {
+  --lp-ground: #140E0B;
+  --lp-brass: #C8A15E;
+  --lp-brass-light: #E4C489;
+  --lp-brass-deep: #C29455;
+  --lp-ink: #1A110C;
+  --color-background: #140E0B;
+  --color-card: #1D1511;
+  --color-surface-alt: #271C16;
+  --color-foreground: #F1E8DA;
+  --color-muted-foreground: #B9AA94;
+  --color-border: #3D2E24;
+  --color-input: #3D2E24;
+  --color-income: #4CC38A;
+  --color-warning: #E9B04F;
+  --color-danger: #FF6A4D;
+  color-scheme: dark;
+}
+/* Faixa de latão: o fundo é a cor; texto em nogueira. */
+.landing-brass {
+  background: var(--lp-brass-deep);
+  --color-foreground: var(--lp-ink);
+  --color-muted-foreground: #3B2717;
+  color: var(--color-foreground);
+}
+.landing ::selection {
+  background: color-mix(in oklab, var(--lp-brass) 45%, transparent);
+  color: #F1E8DA;
+}
+/* Topo: foto e recorte com o mesmo enquadramento (--foco). O recorte é a própria foto com a máscara das pessoas
+   (mesma proporção, 1672x941), então cobre a palavra BARBERIA só onde estão as cabeças. */
+.landing-topo { --foco: 58% 0%; }
+@media (width >= 48rem) { .landing-topo { --foco: 35% 0%; } }
+@media (width >= 80rem) { .landing-topo { --foco: 50% 0%; } }
+.landing-topo img { object-fit: cover; object-position: var(--foco); }
+.landing-topo-recorte { mask: url("/images/landing/01-topo-mascara.png") var(--foco) / cover no-repeat; }
+/* Foto do topo: escurece embaixo (texto) e à esquerda só abaixo da palavra grande; faixa leve no alto para o cabeçalho. */
+.landing-photo-scrim {
+  background:
+    linear-gradient(to top, var(--lp-ground) 0%, color-mix(in oklab, var(--lp-ground) 60%, transparent) 40%, transparent 66%),
+    linear-gradient(to bottom, color-mix(in oklab, var(--lp-ground) 65%, transparent) 0%, transparent 10%);
+}
+.landing-photo-scrim::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, color-mix(in oklab, var(--lp-ground) 85%, transparent) 0%, color-mix(in oklab, var(--lp-ground) 45%, transparent) 40%, transparent 65%);
+  mask-image: linear-gradient(to bottom, transparent 32%, #000 52%);
+}
+/* Recursos: grade fina que some para baixo e luz de latão atrás do título. */
+.landing-grid {
+  background:
+    radial-gradient(55% 40% at 50% 18%, color-mix(in oklab, var(--lp-brass) 18%, transparent), transparent 70%),
+    linear-gradient(to right, color-mix(in oklab, var(--color-border) 60%, transparent) 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-border) 60%, transparent) 1px, transparent 1px) 0 0 / 64px 64px;
+  mask-image: linear-gradient(to bottom, #000 35%, transparent 75%);
+}
+/* Rotina: colunas de eventos que sobem sem parar; a lista vem duplicada, então -50% fecha o ciclo. */
+@keyframes landing-sobe {
+  to { transform: translateY(-50%); }
+}
+.landing-marquee {
+  animation: landing-sobe 48s linear infinite;
+}
+.landing-marquee-reverse {
+  animation-direction: reverse;
+}
+.landing-rotina:hover .landing-marquee,
+.landing-rotina[data-paused] .landing-marquee {
+  animation-play-state: paused;
+}
+.landing-rotina-mask {
+  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-marquee { animation: none; }
+}
+
+/* Marca Ordem (src/ui/brand.tsx): no tema claro a palavra escurece para manter o contraste (landing e fotos usam `onDark`). */
+html.light .marca-auto { filter: brightness(0.42) contrast(1.15); }

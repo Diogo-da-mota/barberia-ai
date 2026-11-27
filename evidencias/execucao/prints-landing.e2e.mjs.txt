@@ -1,0 +1,180 @@
+// Prints das telas do sistema para a landing (public/images/landing/sistema). Chrome real, servidor local (npm run dev),
+// rede do Supabase simulada com a "Barbearia Modelo" de demonstração. Não lê nem grava nada em produção.
+// Uso: salvar como .mjs num diretório com `playwright-core` (ajuste o createRequire abaixo) e rodar:
+//   node prints-landing.e2e.mjs <pasta-das-capturas> <pasta-das-fotos-de-demonstracao> [nome1,nome2]
+// Fotos de demonstração (avatares e serviços), recortadas com sips a partir de "Docs/Scroll Motion" e public/images:
+//   sips -c 320 320 --cropOffset 30 480 "Docs/Scroll Motion/00-referencia.png" --out rafael.png
+//   sips -c 330 330 --cropOffset 250 930 "Docs/Scroll Motion/04-resultado.png" --out lucas.png
+//   sips -c 700 930 --cropOffset 60 300 "Docs/Scroll Motion/01-corte.png" --out corte.png
+//   sips -c 700 930 --cropOffset 120 380 "Docs/Scroll Motion/02-precisao.png" --out corte-barba.png
+//   banner-reservas.webp e banner-agenda.webp convertidas para .png; todas para .jpg (sips -s format jpeg -Z 900);
+//   capa e galeria: os JPEG "0X-*.jpg" gerados de "Docs/Scroll Motion" (qualidade 64).
+// Depois: desktop -> sips -s format jpeg -s formatOptions 76 -Z 2160; celular -> formatOptions 78 -Z 1500.
+// Os telefones da agenda saem desfocados (estilo injetado antes da captura).
+import { createRequire } from "node:module"
+import { readFileSync, existsSync, mkdirSync } from "node:fs"
+const require = createRequire("/Users/diogomota/Documents/GitHub/portfolio-web/node_modules/")
+const { chromium } = require("playwright-core")
+const BASE = "http://localhost:5173", OUT = process.argv[2], MEDIA = process.argv[3], ONLY = process.argv[4]
+mkdirSync(OUT, { recursive: true })
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url")
+const exp = () => Math.floor(Date.now() / 1000) + 3600
+const mkSession = (id, email, nome) => {
+  const user = { id, aud: "authenticated", role: "authenticated", email, email_confirmed_at: new Date().toISOString(), app_metadata: { provider: "email" }, user_metadata: { full_name: nome, nome }, identities: [], created_at: new Date().toISOString() }
+  const jwt = `${b64({ alg: "none" })}.${b64({ sub: id, exp: exp(), role: "authenticated", amr: [{ method: "password", timestamp: Math.floor(Date.now() / 1000) }] })}.demo`
+  return { access_token: jwt, refresh_token: "demo", token_type: "bearer", expires_in: 3600, expires_at: exp(), user }
+}
+const OWNER = mkSession("00000000-0000-4000-8000-000000000001", "contato@barbeariamodelo.example", "Rafael Moura")
+const CLIENT = mkSession("00000000-0000-4000-8000-000000000009", "joao@cliente.example", "João Pedro")
+const TZ = "America/Sao_Paulo"
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date())
+const day = (n) => new Date(Date.parse(today + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10)
+const at = (date, hm) => new Date(`${date}T${hm}:00-03:00`).toISOString()
+const addMin = (iso, m) => new Date(Date.parse(iso) + m * 60e3).toISOString()
+const P = "BARBEARIA/loja-1"
+const SHOP = { id: "loja-1", nome: "Barbearia Modelo", slug: "barbearia-modelo", endereco: "Rua Augusta, Consolação", status: "ativo", fuso: TZ }
+const SERVICES = [
+  { id: "s1", nome: "Corte masculino", descricao: "Tesoura e máquina, com lavagem e finalização.", preco_centavos: 5000, duracao_min: 40, ativo: true, imagem_path: `${P}/servicos/s1/corte.jpg`, service_photos: [] },
+  { id: "s2", nome: "Barba na navalha", descricao: "Toalha quente, navalha e hidratação.", preco_centavos: 3500, duracao_min: 30, ativo: true, imagem_path: `${P}/servicos/s2/banner-reservas.jpg`, service_photos: [] },
+  { id: "s3", nome: "Corte e barba", descricao: "O combo completo em uma visita.", preco_centavos: 8000, duracao_min: 60, ativo: true, imagem_path: `${P}/servicos/s3/corte-barba.jpg`, service_photos: [] },
+  { id: "s4", nome: "Acabamento", descricao: "Pezinho, contorno e sobrancelha.", preco_centavos: 2000, duracao_min: 20, ativo: true, imagem_path: `${P}/servicos/s4/banner-agenda.jpg`, service_photos: [] },
+]
+const PROS = [
+  { id: "p1", nome: "Rafael Moura", ativo: true, avatar_path: `${P}/profissionais/p1/rafael.jpg`, professional_services: SERVICES.map((s) => ({ service_id: s.id })) },
+  { id: "p2", nome: "Lucas Andrade", ativo: true, avatar_path: `${P}/profissionais/p2/lucas.jpg`, professional_services: SERVICES.map((s) => ({ service_id: s.id })) },
+  { id: "p3", nome: "Thiago Reis", ativo: true, avatar_path: null, professional_services: [{ service_id: "s1" }, { service_id: "s4" }] },
+]
+const svc = (id) => SERVICES.find((s) => s.id === id), pro = (id) => PROS.find((p) => p.id === id)
+const book = (id, pid, sid, date, hm, status, cliente, customer = null) => {
+  const s = svc(sid), inicio = at(date, hm)
+  return { id, barbershop_id: "loja-1", professional_id: pid, customer_id: customer, service_id: sid, servico_nome: s.nome, preco_centavos: s.preco_centavos, duracao_min: s.duracao_min, inicio, fim: addMin(inicio, s.duracao_min), status, cliente_nome: cliente, cliente_whatsapp: "11900000000", criado_em: addMin(inicio, -2880), professionals: { nome: pro(pid).nome, avatar_path: pro(pid).avatar_path }, barbershops: { nome: SHOP.nome, fuso: TZ, slug: SHOP.slug }, services: { imagem_path: s.imagem_path, nome: s.nome } }
+}
+const BOOKINGS = [
+  book("b1", "p1", "s1", today, "09:00", "concluido", "Carlos Lima"),
+  book("b2", "p1", "s2", today, "09:40", "concluido", "Bruno Costa"),
+  book("b3", "p1", "s3", today, "10:30", "confirmado", "Felipe Rocha"),
+  book("b4", "p1", "s1", today, "14:00", "confirmado", "Gustavo Henrique"),
+  book("b5", "p1", "s4", today, "15:00", "pendente", "Diego Martins"),
+  book("b6", "p2", "s3", today, "09:20", "concluido", "Marcos Vinícius"),
+  book("b7", "p2", "s1", today, "11:00", "confirmado", "João Pedro", CLIENT.user.id),
+  book("b8", "p2", "s2", today, "13:30", "confirmado", "André Souza"),
+  book("b9", "p2", "s1", today, "16:00", "pendente", "Paulo Ribeiro"),
+  book("b10", "p3", "s1", today, "10:00", "confirmado", "Leonardo Dias"),
+  book("b11", "p3", "s4", today, "11:20", "confirmado", "Henrique Alves"),
+  book("b12", "p3", "s1", today, "15:40", "confirmado", "Vitor Nunes"),
+  book("b13", "p1", "s3", day(2), "10:00", "confirmado", "João Pedro", CLIENT.user.id),
+  book("b14", "p2", "s1", day(-20), "17:00", "concluido", "João Pedro", CLIENT.user.id),
+]
+const OCC = [
+  { id: "o1", professional_id: "p1", periodo: `["${at(today, "12:00")}","${at(today, "13:00")}")`, motivo: "Almoço", barbershop_id: "loja-1", booking_id: null },
+  { id: "o2", professional_id: "p2", periodo: `["${at(today, "12:30")}","${at(today, "13:30")}")`, motivo: "Almoço", barbershop_id: "loja-1", booking_id: null },
+]
+const HOURS = PROS.flatMap((p) => [1, 2, 3, 4, 5, 6].map((dow) => ({ professional_id: p.id, dow, inicio_min: 9 * 60, fim_min: (dow === 6 ? 16 : 19) * 60 })))
+const PUBLIC_SHOP = { ...SHOP, telefone: null, descricao: "Corte, barba e acabamento com hora marcada. Escolha o profissional e o horário pelo celular.", cor_destaque: null, template: "premium", logo_path: null, capa_path: `${P}/site/capa/01-corte.jpg`, galeria: ["00-referencia", "02-precisao", "03-autoridade", "04-resultado"].map((f) => `${P}/site/galeria/${f}.jpg`), services: SERVICES.map(({ service_photos, ativo, ...s }) => ({ ...s, fotos: [] })), professionals: PROS.map((p) => ({ id: p.id, nome: p.nome, avatar_path: p.avatar_path, service_ids: p.professional_services.map((x) => x.service_id) })) }
+const slotGrid = (body) => {
+  const date = body.p_data, out = []
+  for (const p of PROS) for (let m = 9 * 60; m < 18 * 60; m += 20) {
+    const hm = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
+    const busy = (p.id === "p1" && ["10:00", "10:20", "11:40", "12:00", "12:20", "14:00", "14:20"].includes(hm)) || (p.id === "p2" && ["09:20", "09:40", "13:20", "13:40", "16:00"].includes(hm)) || (p.id === "p3" && ["10:00", "10:20", "15:40"].includes(hm))
+    out.push({ prof_id: p.id, prof_nome: p.nome, slot_inicio: at(date, hm), livre: !busy })
+  }
+  return out
+}
+const unknown = new Set()
+
+async function open({ width = 1440, height = 900, session = OWNER, area = "painel", dpr = 2 } = {}) {
+  const browser = await chromium.launch({ channel: "chrome", headless: true })
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: width < 768, locale: "pt-BR", timezoneId: TZ })
+  const page = await context.newPage()
+  const errors = []
+  page.on("pageerror", (e) => errors.push(e.message))
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 200)) })
+  await context.addInitScript(({ s, key }) => { localStorage.setItem("barberia:theme", "dark"); if (s) localStorage.setItem(key, JSON.stringify(s)) }, { s: session, key: `barberia-auth-${area}` })
+  await context.route(/supabase\.co|cloudfront\.net/, async (route) => {
+    const req = route.request(), url = new URL(req.url()), p = url.pathname
+    const json = (b, st = 200) => route.fulfill({ status: st, contentType: "application/json", body: JSON.stringify(b) })
+    const body = () => { try { return JSON.parse(req.postData() ?? "{}") } catch { return {} } }
+    const single = req.headers()["accept"]?.includes("vnd.pgrst.object")
+    if (!url.hostname.includes("supabase")) {
+      const f = `${MEDIA}/${p.split("/").pop()}`
+      return existsSync(f) ? route.fulfill({ status: 200, contentType: "image/jpeg", body: readFileSync(f) }) : route.fulfill({ status: 404, body: "" })
+    }
+    if (p === "/auth/v1/user") return json(session.user)
+    if (p.startsWith("/auth/")) return json(session)
+    if (p.includes("/rpc/")) {
+      const fn = p.split("/rpc/")[1], b = body()
+      switch (fn) {
+        case "get_public_shop": return json(PUBLIC_SHOP)
+        case "get_slot_grid": return json(slotGrid(b))
+        case "get_shop_login_photo": return json(null)
+        case "my_professional": return json(session === OWNER ? "p1" : null)
+        case "link_my_bookings": return json(0)
+        case "finance_report": return json([{ previsto_centavos: 42000, recebido_centavos: 128500, custos_centavos: 38000, comissoes_provisionadas_centavos: 51400, comissoes_liquidadas_centavos: 0, resultado_estimado_centavos: 39100, despesas_a_pagar_centavos: 47990 }])
+        case "get_professional_contacts": return json([])
+        case "get_team_account_origins": return json([])
+        case "get_plan_usage": return json([{ plano: "profissional", status: "ativo", max_profissionais: 5, profissionais_ativos: 3, trial_ate: null, periodo_fim: null, permite_novos: true }])
+        case "sync_expense_recurrences": return json(0)
+        default: unknown.add(`rpc:${fn}`); return json(null)
+      }
+    }
+    const t = p.replace("/rest/v1/", ""), sel = url.searchParams.get("select") ?? ""
+    if (t === "memberships") {
+      if (sel.includes("profiles")) return json([])
+      return json(session === OWNER ? [{ papel: "proprietario", barbershop_id: "loja-1", barbershops: SHOP }] : [{ papel: "cliente", barbershop_id: "loja-1", barbershops: SHOP }])
+    }
+    if (t === "services") return json(single ? SERVICES[0] : SERVICES)
+    if (t === "professionals") return json(single ? PROS[0] : PROS)
+    if (t === "bookings") {
+      const mine = session === CLIENT ? BOOKINGS.filter((b) => b.customer_id === CLIENT.user.id) : BOOKINGS
+      return json(single ? mine[0] : mine)
+    }
+    if (t === "occupancies") return json(OCC)
+    if (t === "working_hours") return json(sel.includes("professional_id") ? HOURS : HOURS.filter((h) => h.professional_id === "p1"))
+    if (t === "barbershops") return json(single ? { ...PUBLIC_SHOP } : [PUBLIC_SHOP])
+    if (t === "profiles") return json(single ? { whatsapp: "11900000000", nome: session.user.user_metadata.nome } : [])
+    if (t === "payments") return json(BOOKINGS.filter((b) => b.status === "concluido").map((b, i) => ({ id: `pay${i}`, booking_id: b.id, valor_centavos: b.preco_centavos, forma: ["pix", "credito", "dinheiro", "debito"][i % 4], parcelas: 1, status: "confirmado", confirmado_em: b.fim, criado_em: b.fim, bookings: b })))
+    if (["media_objects", "refunds", "invites", "payouts"].includes(t)) return json(single ? null : [])
+    if (t === "expenses") return json([{ id: "e1", descricao: "Aluguel", categoria: "Aluguel", valor_centavos: 250000, data: day(-4), situacao: "paga", pago_em: day(-4), valor_pago_centavos: 250000, forma: "pix", linha_digitavel: null, recurrence_id: null }, { id: "e2", descricao: "Energia elétrica", categoria: "Energia", valor_centavos: 38000, data: day(3), situacao: "pendente", pago_em: null, valor_pago_centavos: null, forma: "boleto", linha_digitavel: null, recurrence_id: null }])
+    unknown.add(`rest:${t}?select=${sel.slice(0, 80)}`)
+    return json(single ? null : [])
+  })
+  return { browser, page, errors }
+}
+
+const settle = async (page, ms = 1200) => { await page.evaluate(() => document.fonts.ready); await page.waitForLoadState("networkidle").catch(() => {}); await page.waitForTimeout(ms) }
+const shot = async (name, path, opts = {}, act) => {
+  if (ONLY && !ONLY.split(",").includes(name)) return
+  const { browser, page, errors } = await open(opts)
+  await page.goto(BASE + path, { waitUntil: "load" })
+  await settle(page)
+  await page.addStyleTag({ content: 'a[href^="https://wa.me"] .tabular-nums { filter: blur(5px) }' })
+  if (act) await act(page)
+  await page.screenshot({ path: `${OUT}/${name}.png` })
+  console.log(name, errors.length ? errors.slice(0, 3) : "ok")
+  await browser.close()
+}
+
+await shot("agenda", "/agendamentos")
+await shot("inicio", "/dashboard")
+await shot("servicos", "/servicos")
+await shot("equipe", "/equipe")
+await shot("financeiro", "/financeiro")
+await shot("site-publico", "/barbearia-modelo", { width: 390, height: 844, session: null, area: "cliente", dpr: 3 })
+await shot("reserva-horario", "/barbearia-modelo", { width: 390, height: 844, session: CLIENT, area: "cliente", dpr: 3 }, async (page) => {
+  await page.getByRole("button", { name: /Reservar/ }).first().click()
+  await settle(page, 600)
+  const dialog = page.getByRole("dialog")
+  await page.getByText("Rafael Moura", { exact: true }).last().click()
+  await settle(page, 600)
+  const days = dialog.locator('[role="gridcell"] button:not([disabled]), td button:not([disabled])')
+  console.log("dias habilitados:", await days.count())
+  await days.nth(1).click()
+  await settle(page, 900)
+  await dialog.getByText(/Escolha o dia e o hor/).first().evaluate((el) => el.scrollIntoView({ block: "start" }))
+  await page.waitForTimeout(300)
+})
+await shot("minhas-reservas", "/barbearia-modelo/minhas-reservas", { width: 390, height: 844, session: CLIENT, area: "cliente", dpr: 3 }, async (page) => {
+  await page.getByRole("heading", { name: /Pr.ximas/ }).first().evaluate((el) => { el.scrollIntoView({ block: "start", behavior: "instant" }); window.scrollBy({ top: -88, behavior: "instant" }) })
+  await page.waitForTimeout(300)
+})
+console.log("sem simulação:", [...unknown].join(" | "))
