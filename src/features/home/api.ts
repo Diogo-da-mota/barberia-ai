@@ -10,13 +10,13 @@ export type MyBarbershopsResult =
 
 type MembershipRow = {
   papel: Papel
-  barbershops: Omit<MyBarbershop, "papel"> | null
+  barbershops: (Omit<MyBarbershop, "papel"> & { criado_em?: string }) | null
 }
 
 export async function fetchMyBarbershops(userId: string): Promise<MyBarbershopsResult> {
   const { data, error } = await supabase
     .from("memberships")
-    .select("papel, barbershops(id, nome, slug, endereco, status, fuso)")
+    .select("papel, barbershops(id, nome, slug, endereco, status, fuso, criado_em)")
     .eq("profile_id", userId)
 
   if (error) {
@@ -24,11 +24,15 @@ export async function fetchMyBarbershops(userId: string): Promise<MyBarbershopsR
     throw error
   }
 
-  const rows = data as unknown as MembershipRow[]
+  // Ordem fixa (a mais antiga primeiro): sem ela, a barbearia "padrão" do painel podia mudar sozinha (F03)
+  const rows = (data as unknown as MembershipRow[]).sort((a, b) => (a.barbershops?.criado_em ?? "").localeCompare(b.barbershops?.criado_em ?? ""))
   return {
     status: "ok",
-    barbershops: rows.flatMap(({ papel, barbershops }) =>
-      barbershops ? [{ ...barbershops, papel }] : []
-    ),
+    barbershops: rows.flatMap(({ papel, barbershops }) => {
+      if (!barbershops) return []
+      const shop = { ...barbershops }
+      delete shop.criado_em // só para ordenar
+      return [{ ...shop, papel }]
+    }),
   }
 }

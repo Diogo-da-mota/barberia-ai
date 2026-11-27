@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   onAuthStateChange: vi.fn(),
   signOut: vi.fn(),
   toastError: vi.fn(),
+  fetchPlanUsage: vi.fn(),
 }))
 
 vi.mock("@/features/auth/services/auth", () => ({
@@ -21,6 +22,7 @@ vi.mock("@/features/auth/services/auth", () => ({
 }))
 
 vi.mock("@/features/home/api", () => ({ fetchMyBarbershops: mocks.fetchMyBarbershops }))
+vi.mock("@/features/plans/api", () => ({ fetchPlanUsage: mocks.fetchPlanUsage }))
 
 vi.mock("sonner", async (importOriginal) => ({
   ...(await importOriginal<typeof import("sonner")>()),
@@ -57,10 +59,67 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.getSession.mockResolvedValue({ user: { id: "u1", user_metadata: {} } })
   withRole("proprietario")
+  mocks.fetchPlanUsage.mockResolvedValue({ plano: "inicial", status: "trial", permite_novos: true })
   mocks.onAuthStateChange.mockReturnValue({ subscription: { unsubscribe: vi.fn() } })
 })
 
 describe("Shell", () => {
+  // F03: com duas barbearias, o cabeçalho deixa escolher qual administrar; a troca muda o nome e as consultas da unidade
+  it("troca de barbearia pelo cabeçalho quando há mais de uma da equipe", async () => {
+    localStorage.clear()
+    mocks.fetchMyBarbershops.mockResolvedValue({ status: "ok", barbershops: [{ ...SHOP, papel: "proprietario" }, { ...SHOP, id: "b2", nome: "Filial Centro", slug: "filial", papel: "proprietario" }] })
+    renderShell()
+    const seletor = await screen.findByRole("combobox", { name: "Barbearia ativa" })
+    expect(seletor).toHaveTextContent("Barbearia")
+    await waitFor(() => expect(mocks.fetchPlanUsage).toHaveBeenCalledWith("b1"))
+    fireEvent.keyDown(seletor, { key: "Enter" })
+    fireEvent.click(await screen.findByRole("option", { name: "Filial Centro" }))
+    await waitFor(() => expect(seletor).toHaveTextContent("Filial Centro"))
+    await waitFor(() => expect(mocks.fetchPlanUsage).toHaveBeenCalledWith("b2"))
+    localStorage.clear()
+  })
+
+  // F15: o botão flutuante da Lara não pode cobrir o fim do conteúdo (no celular ele fica acima da barra inferior)
+  it("com o botão da Lara, o conteúdo ganha espaço no fim para não ficar embaixo dele", async () => {
+    renderShell("/financeiro")
+    await screen.findByRole("button", { name: /Lara/ })
+    expect(screen.getByRole("main").className).toContain("pb-[calc(9rem+env(safe-area-inset-bottom))]")
+  })
+
+  it("sem o botão da Lara (barbeiro), o espaço do fim é o da barra inferior", async () => {
+    withRole("barbeiro")
+    renderShell("/financeiro")
+    await screen.findByText("conteúdo")
+    await waitFor(() => expect(mocks.fetchMyBarbershops).toHaveBeenCalled())
+    expect(screen.queryByRole("button", { name: /Lara/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("main").className).toContain("pb-[calc(5rem+env(safe-area-inset-bottom))]")
+  })
+
+  it("com uma barbearia só, mostra o nome sem seletor", async () => {
+    renderShell()
+    expect(await screen.findAllByText("Barbearia")).not.toHaveLength(0)
+    expect(screen.queryByRole("combobox", { name: "Barbearia ativa" })).not.toBeInTheDocument()
+  })
+  // F10: a gestão sabe da restrição antes de tentar reservar ou ativar alguém (regra do servidor: permite_novos)
+  it("avisa a gestão quando a assinatura não permite novas reservas, com link para o plano", async () => {
+    mocks.fetchPlanUsage.mockResolvedValue({ plano: "inicial", status: "suspensa", permite_novos: false })
+    renderShell()
+    const alerta = await screen.findByRole("alert")
+    expect(alerta).toHaveTextContent(/novas reservas e novos profissionais estão bloqueados/i)
+    expect(within(alerta).getByRole("link", { name: "Ver plano" })).toHaveAttribute("href", "/mais")
+  })
+
+  it("sem restrição, não mostra aviso; barbeiro nem consulta o plano", async () => {
+    renderShell()
+    await screen.findByRole("link", { name: "Clientes" })
+    expect(screen.queryByRole("alert")).toBeNull()
+    withRole("barbeiro")
+    mocks.fetchPlanUsage.mockClear()
+    renderShell()
+    await screen.findAllByRole("link", { name: "Início" })
+    expect(mocks.fetchPlanUsage).not.toHaveBeenCalled()
+  })
+
   const hrefsOf = (nav: HTMLElement) => within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))
 
   it("a barra inferior mantém os 5 destinos do Design System", async () => {

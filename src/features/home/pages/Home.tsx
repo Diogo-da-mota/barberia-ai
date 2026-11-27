@@ -6,6 +6,7 @@ import { monthRange } from "@/features/finance/domain"
 import { computeOccupancy, computeStats, isActive } from "@/features/booking/domain"
 import { fetchMyBarbershops } from "../api"
 import { useShopLogo } from "@/features/site/hooks/useShopLogo"
+import { useActiveBarbershop } from "@/features/catalog/hooks/useActiveBarbershop"
 import { HomeView } from "../components/HomeView"
 import { firstName, isCustomerOnly } from "../domain"
 
@@ -21,7 +22,8 @@ export function Home() {
 
   const result = barbershops.data
   const shops = result?.status === "ok" ? result.barbershops : []
-  const manager = shops.find((shop) => shop.papel !== "cliente")
+  // A mesma barbearia escolhida no cabeçalho (F03); sem escolha, a mais antiga da equipe
+  const manager = useActiveBarbershop().active ?? undefined
   const tz = manager?.fuso ?? "America/Sao_Paulo"
   const hasShops = shops.length > 0
 

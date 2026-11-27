@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom"
 import {
   BarChart3,
@@ -21,7 +22,10 @@ import {
   Users,
 } from "lucide-react"
 import { useAuth } from "@/features/auth/hooks/useAuth"
-import { useActiveBarbershop } from "@/features/catalog/hooks/useActiveBarbershop"
+import { selectBarbershop, useActiveBarbershop } from "@/features/catalog/hooks/useActiveBarbershop"
+import { OptionSelect } from "@/ui/option-select"
+import { fetchPlanUsage } from "@/features/plans/api"
+import { useRealtimeSync } from "@/lib/sync"
 import { ShopLogo } from "@/features/site/components/ShopLogo"
 import { useShopLogo } from "@/features/site/hooks/useShopLogo"
 import { usePanelPhoto } from "@/features/site/hooks/usePanelPhoto"
@@ -93,6 +97,11 @@ export function Shell({ children, hero }: ShellProps) {
 
   // Menu da sidebar por papel. A barra inferior do celular mantém os 5 destinos do Design System.
   const shop = gate.state === "ready" ? gate.active : null
+  const lara = area === "painel" && Boolean(shop) && gate.canManage && pathname !== "/configuracoes"
+  // F10: a gestão vê a restrição da assinatura antes de tentar reservar ou ativar alguém (mesma regra do servidor)
+  // F05: um canal Realtime da barbearia ativa traz o que outra sessão mudou (cliente, barbeiro, WhatsApp)
+  useRealtimeSync("painel", area === "painel" && shop ? { column: "barbershop_id", value: shop.id } : null)
+  const plan = useQuery({ queryKey: ["plan-usage", shop?.id], queryFn: () => fetchPlanUsage(shop!.id), enabled: area === "painel" && Boolean(shop) && gate.canManage })
   // Na área do cliente (/minhas-reservas) o Shell só mostra as reservas: o painel tem sessão própria (porta do sistema).
   const sidebar: Destination[] = area === "cliente"
     ? [ALL.reservas]
@@ -205,7 +214,16 @@ export function Shell({ children, hero }: ShellProps) {
           <div className="md:hidden">
             <Brand />
           </div>
-          {shop && (
+          {/* F03: mais de uma barbearia da equipe → escolher qual administrar (as consultas e o Realtime seguem a escolhida) */}
+          {shop && session && (gate.options?.length ?? 0) > 1 ? (
+            <OptionSelect
+              aria-label="Barbearia ativa"
+              value={shop.id}
+              onValueChange={(id) => selectBarbershop(session.user.id, id)}
+              options={gate.options!.map((s) => ({ value: s.id, label: s.nome }))}
+              className="h-11 w-auto min-w-0 max-w-[11rem] rounded-xl bg-card/80 font-display font-semibold backdrop-blur-md md:max-w-[18rem]"
+            />
+          ) : shop && (
             <p className="hidden h-11 min-w-0 items-center gap-2.5 rounded-xl border border-border bg-card/80 px-3.5 font-display text-base font-semibold tracking-wide backdrop-blur-md md:flex">
               <ShopLogo url={logo} className="h-7 w-7" />
               <span className="truncate">{shop.nome}</span>
@@ -244,7 +262,13 @@ export function Shell({ children, hero }: ShellProps) {
           </div>
         </header>
 
-        <main className="relative z-10 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-6">
+        {/* F15: com o botão da Lara, o fim do conteúdo sobe acima dele (barra inferior 5rem + botão) */}
+        <main className={cn("relative z-10 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 sm:px-6 sm:pt-6", lara ? "pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24" : "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-6")}>
+          {plan.data?.permite_novos === false && (
+            <p role="alert" className="mb-4 rounded-[var(--radius-card)] border border-border bg-card px-4 py-3 text-sm text-expense">
+              Assinatura inativa: novas reservas e novos profissionais estão bloqueados. <Link to="/mais" className="font-medium underline">Ver plano</Link>
+            </p>
+          )}
           {children ?? <Outlet />}
         </main>
       </div>
@@ -305,7 +329,7 @@ export function Shell({ children, hero }: ShellProps) {
       </nav>}
 
       {/* Lara: botão flutuante da gestão em todo o painel (em Configurações › Assistente o chat já está na tela) */}
-      {area === "painel" && shop && gate.canManage && pathname !== "/configuracoes" && <LaraLauncher shopId={shop.id} />}
+      {lara && shop && <LaraLauncher shopId={shop.id} />}
     </div>
   )
 }

@@ -57,6 +57,15 @@ describe("fetchMyBarbershops", () => {
     expect(query.eq).toHaveBeenCalledWith("profile_id", "user-1")
   })
 
+  // F03: a ordem não pode depender do banco (sem order by, a "primeira" barbearia mudava sozinha)
+  it("ordena as barbearias pela data de criação, sem devolver a data", async () => {
+    const shop = (id: string, criado_em: string) => ({ id, nome: id, slug: id, endereco: null, status: "ativo", criado_em })
+    respondWith({ data: [{ papel: "proprietario", barbershops: shop("nova", "2026-11-20T10:00:00Z") }, { papel: "proprietario", barbershops: shop("antiga", "2026-11-01T10:00:00Z") }], error: null })
+    const result = await fetchMyBarbershops("user-1")
+    expect(result.status === "ok" && result.barbershops.map((b) => b.id)).toEqual(["antiga", "nova"])
+    expect(result.status === "ok" && "criado_em" in result.barbershops[0]).toBe(false)
+  })
+
   it("ignora vínculo cuja barbearia não foi retornada", async () => {
     respondWith({ data: [{ papel: "cliente", barbershops: null }], error: null })
 
