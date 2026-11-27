@@ -113,6 +113,8 @@ beforeAll(async () => {
   await sql("insert into commissions (barbershop_id, booking_id, professional_id, base_centavos, regra_tipo, regra_valor, valor_centavos) values ($1, $2, $3, 6000, 'percentual', 40, 2400) on conflict (booking_id) do nothing", [lojaA, reserva.passadaCarlos, card.carlosA])
   await sql("insert into commissions (barbershop_id, booking_id, professional_id, base_centavos, regra_tipo, regra_valor, valor_centavos) values ($1, $2, $3, 6000, 'percentual', 50, 3000) on conflict (booking_id) do nothing", [lojaA, reserva.passadaDuda, card.dudaA])
   await sql("insert into payouts (barbershop_id, professional_id, valor_centavos, idempotency_key) values ($1, $2, 1000, 'rep-carlos-1')", [lojaA, card.carlosA])
+  // Repasse PARCIAL (0062): R$ 10 dos R$ 24 da comissão do Carlos já foram repassados; ela continua aberta
+  await sql("update commissions set repassado_centavos = 1000, payout_id = (select id from payouts where idempotency_key = 'rep-carlos-1') where booking_id = $1", [reserva.passadaCarlos])
 
   // Google Agenda do Carlos na Central (estado que o retorno do Google deixaria).
   await de(ID.carlos, "select start_calendar_link($1)", [card.carlosA])
@@ -135,8 +137,9 @@ afterAll(async () => { await db.close() })
 
 describe("sair da barbearia (0057)", () => {
   it("o resumo mostra só o que é do próprio card; cliente e proprietário não têm o que sair", async () => {
-    const pendente = Number((await sql("select coalesce(sum(valor_centavos), 0) v from commissions where professional_id = $1 and status = 'provisionada' and payout_id is null", [card.carlosA]))[0].v)
-    expect(pendente).toBeGreaterThan(0)
+    // 0057 × 0062: a receber = comissão − já repassado das abertas (o repasse parcial grava payout_id e não some com o resto)
+    const pendente = Number((await sql("select coalesce(sum(valor_centavos - repassado_centavos), 0) v from commissions where professional_id = $1 and status = 'provisionada'", [card.carlosA]))[0].v)
+    expect(pendente).toBe(1400)
     expect(await um(ID.carlos, "select get_leave_summary($1)", [lojaA])).toEqual({ papel: "barbeiro", pode_sair: true, reservas_futuras: 1, comissoes_a_receber_centavos: pendente, google_agenda: true })
     expect(await um(ID.carlos, "select get_leave_summary($1)", [lojaB])).toMatchObject({ papel: "barbeiro", reservas_futuras: 2, google_agenda: false })
     expect(await um(ID.bia, "select get_leave_summary($1)", [lojaA])).toEqual({ papel: "barbeiro", pode_sair: true, reservas_futuras: 0, comissoes_a_receber_centavos: 0, google_agenda: false })

@@ -1,5 +1,6 @@
 -- Cópia de supabase/migrations/0057_saida_exclusao_equipe.sql para o banco remoto. Saída da barbearia e exclusão da conta da equipe.
 --   ORDEM: 1) publicar o front; 2) supabase db query --remote --yes -f supabase/aplicar/0057.sql
+--   DEPENDE da 0062 (commissions.repassado_centavos; aplicada em 2026-11-27): o resumo de saída soma comissão − já repassado.
 -- Conferir depois, só leitura:
 --   select has_function_privilege('anon', 'public.leave_barbershop(uuid)', 'EXECUTE'), has_function_privilege('anon', 'public.delete_my_account()', 'EXECUTE');  (esperado: false, false)
 --   select count(*) from public.account_deletion_requests;  (esperado: 0)
@@ -181,8 +182,9 @@ begin
     'pode_sair', v_papel in ('barbeiro', 'gerente'),
     'reservas_futuras', (select count(*) from public.bookings b
       where b.professional_id = any(v_cards) and b.status in ('pendente', 'confirmado') and b.fim > now()),
-    'comissoes_a_receber_centavos', (select coalesce(sum(c.valor_centavos), 0) from public.commissions c
-      where c.professional_id = any(v_cards) and c.status = 'provisionada' and c.payout_id is null),
+    -- a receber = comissão − já repassado das abertas (0062: o repasse parcial grava payout_id e a comissão segue aberta)
+    'comissoes_a_receber_centavos', (select coalesce(sum(c.valor_centavos - c.repassado_centavos), 0) from public.commissions c
+      where c.professional_id = any(v_cards) and c.status = 'provisionada'),
     'google_agenda', exists (select 1 from public.calendar_connections cc
       where cc.professional_id = any(v_cards) and cc.status <> 'desvinculado')
   );
