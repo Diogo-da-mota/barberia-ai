@@ -991,6 +991,15 @@ describe("Acesso do cliente (porta separada da gestão)", () => {
     expect(await screen.findByRole("heading", { name: "Acesso do cliente" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Entrar" })).toBeInTheDocument()
   })
+
+  // N7 (Etapa 5): com a sessão de cliente aberta, os botões Entrar/Criar conta não faziam nada (o pop-up só abre sem sessão)
+  it("/acesso com sessão de cliente aberta leva às reservas; com aviso do retorno (?erro=) fica para mostrar o aviso", async () => {
+    const router = renderAt("/acesso", "/acesso", <ClientAccess />)
+    await waitFor(() => expect(router.state.location.pathname).toBe("/minhas-reservas"))
+    const comAviso = renderAt("/acesso?erro=link_invalido", "/acesso", <ClientAccess />)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(comAviso.state.location.pathname).toBe("/acesso")
+  })
 })
 
 

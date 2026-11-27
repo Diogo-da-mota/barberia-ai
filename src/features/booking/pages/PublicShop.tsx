@@ -24,6 +24,7 @@ import { ServiceDetailDialog } from "../components/ServiceDetailDialog"
 import { BookingDialog, ProfessionalChoice } from "../components/BookingDialog"
 import { servicePhotos } from "@/features/catalog/domain"
 import { createBooking, fetchMyBookings, getPublicShop } from "../api"
+import { refreshOperational } from "@/lib/sync"
 import { SlotPicker } from "../components/SlotPicker"
 import { bookingErrorMessage, formatDateTime, isMissingSchema, validateContact, type Slot } from "../domain"
 import { isShopSection, shopAuthPath, shopBookingsPath, shopPath } from "@/lib/shopPaths"
@@ -168,7 +169,12 @@ export function PublicShop() {
     document.getElementById(sectionId)?.scrollIntoView()
   }, [data, sectionId])
   const [detailId, setDetailId] = useState<string | null>(null)
-  const reserve = (id: string) => { setDetailId(null); setServiceId(id); setProfessionalId("any"); setSlot(null); setDesejado(null); key.current = crypto.randomUUID(); setBookingOpen(true) }
+  // F08: barbearia sem permissão de reservas avisa antes; o servidor continua recusando (gatilho da assinatura)
+  const fechada = data?.aceita_reservas === false
+  const reserve = (id: string) => {
+    if (fechada) return document.getElementById("reserva-indisponivel")?.scrollIntoView({ behavior: "smooth" })
+    setDetailId(null); setServiceId(id); setProfessionalId("any"); setSlot(null); setDesejado(null); key.current = crypto.randomUUID(); setBookingOpen(true)
+  }
   const detail = data?.services.find((item) => item.id === detailId) ?? null
   const service = data?.services.find((item) => item.id === serviceId) ?? null
   const professionals = data && service ? data.professionals.filter((p) => p.service_ids.includes(service.id)) : []
@@ -181,7 +187,7 @@ export function PublicShop() {
       }),
     onSuccess: async () => {
       clearDraft()
-      await queryClient.invalidateQueries({ queryKey: ["my-bookings"] })
+      await refreshOperational(queryClient) // F06: a mesma sessão pode estar com a agenda ou o Início em cache
     },
     onError: (error) => {
       setErrors({ form: bookingErrorMessage(error) })
@@ -217,8 +223,10 @@ export function PublicShop() {
         <main>
           {/* O modelo escolhido pela barbearia só APRESENTA os dados; a reserva abaixo é a mesma para os cinco modelos. */}
           <SiteRenderer template={templateId} view={view} basePath={shopPath(slug)} onReserve={reserve} onOpenService={setDetailId} />
-          {data.services.length === 0 ? (
-            <div className="mx-auto w-[min(100%-2rem,1120px)] py-10"><EmptyState title="Agendamento indisponível" description="Esta barbearia ainda não cadastrou serviços." /></div>
+          {data.services.length === 0 || fechada ? (
+            <div id="reserva-indisponivel" className="mx-auto w-[min(100%-2rem,1120px)] py-10">
+              <EmptyState title="Agendamento indisponível" description={fechada ? "Esta barbearia não está recebendo reservas pelo site no momento. Fale com ela pelo WhatsApp ou telefone." : "Esta barbearia ainda não cadastrou serviços."} />
+            </div>
           ) : (
             <>
             <ServiceDetailDialog

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { Ban, CalendarCheck, CalendarDays, ChevronRight, Clock, Plus, type LucideIcon } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
 import { ClientHeader } from "@/app/ClientHeader"
@@ -243,6 +243,9 @@ function ClientArea({ slug, shop, userName, light, bookingToMove }: { slug: stri
 /** /acesso — porta neutra do cliente quando não sabemos de qual barbearia ele veio. */
 export function ClientAccess() {
   const [searchParams] = useSearchParams() // ?erro= vindo do /auth/callback (ex.: e-mail confirmado em outro navegador)
+  const { session } = useAuth()
+  // N7: já conectado, não há o que fazer na porta (os botões só abrem sem sessão): vai para as reservas. Com aviso, fica.
+  if (session && !searchParams.get("erro")) return <Navigate to="/minhas-reservas" replace />
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <PublicHeader />

@@ -15,6 +15,8 @@ export type PublicShopData = {
   logo_path?: string | null
   capa_path?: string | null
   galeria?: string[]
+  /** Migration 0059: false = a assinatura não permite reservas (mesma regra do servidor). Ausente = aceita. */
+  aceita_reservas?: boolean
   services: PublicService[]
   professionals: PublicProfessional[]
 }
@@ -206,7 +208,7 @@ const MESSAGES: Record<string, string> = {
   overlap: "Os intervalos de um mesmo dia não podem se sobrepor.",
   invalid_interval: "Confira os horários de início e fim.",
   plan_limit: "Você atingiu o limite de profissionais do seu plano. Desative alguém ou mude de plano.",
-  subscription_inactive: "A assinatura desta barbearia está inativa. Regularize para voltar a usar este recurso.",
+  subscription_inactive: "Esta barbearia não está recebendo novas reservas no momento.",
   shop_limit: "Cada proprietário pode ter até 3 barbearias.",
   forbidden: "Você não tem permissão para esta ação.",
   not_authenticated: "Entre na sua conta para continuar.",

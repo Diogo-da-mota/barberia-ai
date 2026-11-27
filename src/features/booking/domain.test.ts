@@ -118,6 +118,8 @@ describe("bookingErrorMessage", () => {
     ["booking_limit", "Você já tem 3 reservas futuras ativas nesta barbearia."],
     ["cancel_window", "O prazo para cancelar já passou. Fale com a barbearia."],
     ["booking_started", "O horário desta reserva já começou. Fale com a barbearia."],
+    // F08: o cliente da página pública não "regulariza assinatura"; o aviso ao dono fica no painel
+    ["subscription_inactive", "Esta barbearia não está recebendo novas reservas no momento."],
   ])("traduz %s", (message, text) => expect(bookingErrorMessage({ message })).toBe(text))
 
   it("nunca repassa mensagens internas", () => {
