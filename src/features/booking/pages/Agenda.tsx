@@ -24,6 +24,7 @@ import {
   addDays, addMonths, bookingErrorMessage, canReschedule, formatDay, formatMonth, formatTime, isActive, isMissingSchema, localDate, monthGrid, parseRange,
   STATUS_LABEL, todayIn, weekStart, zonedToUtc, type BookingRow, type BookingStatus,
 } from "../domain"
+import { refreshOperational } from "@/lib/sync"
 
 const BADGE: Record<BookingStatus, "income" | "warning" | "danger" | "default"> = {
   pendente: "warning", confirmado: "income", concluido: "default", cancelado: "danger", nao_compareceu: "danger",
@@ -69,11 +70,8 @@ function DayAgenda({ shopId, tz, readOnly }: { shopId: string; tz: string; readO
   const professionals: Professional[] = team.data?.status === "ok" ? team.data.data : []
   const nameOf = (id: string) => professionals.find((p) => p.id === id)?.nome ?? "Profissional"
 
-  const refresh = () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["shop-bookings", shopId] }),
-    queryClient.invalidateQueries({ queryKey: ["blocks", shopId] }),
-    queryClient.invalidateQueries({ queryKey: ["slots"] }),
-  ])
+  // F06: concluir, falta, cancelar, reserva manual e bloqueio mudam Início, Clientes, Financeiro, Análises e a fila
+  const refresh = () => refreshOperational(queryClient)
   const fail = (error: unknown) => toast.error(bookingErrorMessage(error))
 
   const status = useMutation({

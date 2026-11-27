@@ -25,3 +25,14 @@ if (typeof window !== "undefined") {
   proto.releasePointerCapture ??= () => {}
   proto.scrollIntoView ??= () => {}
 }
+
+// Nenhum teste abre conexão de verdade: o canal Realtime do Shell (Etapa 2) ligaria no Supabase de produção (o .env
+// do projeto) e o WebSocket do Node quebra no jsdom ("must be an instance of Event"). O canal fica "conectando".
+class NoSocket extends EventTarget {
+  static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3
+  readyState = 0; protocol = ""; binaryType = "blob"; bufferedAmount = 0; extensions = ""; url: string
+  constructor(url: string) { super(); this.url = url }
+  send() {}
+  close() {}
+}
+globalThis.WebSocket = NoSocket as unknown as typeof WebSocket

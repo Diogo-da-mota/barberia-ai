@@ -97,4 +97,10 @@ describe("CSP valendo (bloqueia o que não está na lista)", () => {
     expect(directives["frame-ancestors"]).toEqual(["'none'"])
     expect(directives["object-src"]).toEqual(["'none'"])
   })
+
+  // F05 (auditoria 2026-11-26): o Realtime usa WebSocket; sem isto o navegador bloqueia o canal em produção
+  it("libera o WebSocket do Realtime só para o projeto, sem curinga", () => {
+    expect(directives["connect-src"]).toContain("wss://hbkbdqctelembzqiptpi.supabase.co")
+    expect(directives["connect-src"].filter((v) => v.startsWith("wss:") && v !== "wss://hbkbdqctelembzqiptpi.supabase.co")).toEqual([])
+  })
 })

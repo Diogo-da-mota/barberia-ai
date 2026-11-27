@@ -5,6 +5,8 @@ import { toast } from "@/ui/sonner"
 import { cancelBooking, fetchMyBookings } from "../api"
 import { RescheduleDialog } from "../components/RescheduleDialog"
 import { bookingErrorMessage, canReschedule, formatDateTime, isActive, type BookingRow } from "../domain"
+import { refreshOperational, useRealtimeSync } from "@/lib/sync"
+import { useAuth } from "@/features/auth/hooks/useAuth"
 
 /**
  * Reservas do cliente autenticado (só as que ele fez: `fetchMyBookings` filtra pela conta; a equipe não vê as da barbearia aqui),
@@ -27,7 +29,10 @@ export function useReservations(slug?: string, initialMoveId?: string | null, ph
   const [movingId, setMovingId] = useState(initialMoveId ?? null)
 
   const bookings = useQuery({ queryKey: ["my-bookings"], queryFn: fetchMyBookings })
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["my-bookings"] })
+  // F05/F06: cancelar libera o horário (slots) e a agenda da barbearia; outra sessão (dono, barbeiro) chega pelo canal
+  const { session } = useAuth("cliente")
+  useRealtimeSync("cliente", session ? { column: "customer_id", value: session.user.id } : null)
+  const refresh = () => refreshOperational(queryClient)
 
   const cancel = useMutation({
     mutationFn: (b: BookingRow) => cancelBooking(b.id),

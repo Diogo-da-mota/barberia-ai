@@ -6,6 +6,7 @@ import { toast } from "@/ui/sonner"
 import { rescheduleBooking } from "../api"
 import { bookingErrorMessage, formatDateTime, localDate, type BookingRow, type Slot } from "../domain"
 import { SlotPicker } from "./SlotPicker"
+import { refreshOperational } from "@/lib/sync"
 
 type Props = {
   booking: Pick<BookingRow, "id" | "barbershop_id" | "inicio" | "service_id" | "servico_nome" | "professional_id">
@@ -23,11 +24,7 @@ export function RescheduleForm({ booking, tz, photos, onDone }: Props) {
   const move = useMutation({
     mutationFn: (slot: Selection) => rescheduleBooking(booking.id, slot.slot_inicio, slot.prof_id, slot.requestId),
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["slots", booking.barbershop_id] }),
-        queryClient.invalidateQueries({ queryKey: ["my-bookings"] }),
-        queryClient.invalidateQueries({ queryKey: ["shop-bookings", booking.barbershop_id] }),
-      ])
+      await refreshOperational(queryClient)
       toast.success("Reserva reagendada.")
       await onDone()
     },
